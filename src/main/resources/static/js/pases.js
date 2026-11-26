@@ -264,6 +264,160 @@ async function alternarPaseGrupal(grado, grupo, especialidad, estado) {
 	}
 }
 
+function poblarNodoPase(nodo, datos) {
+    if (!nodo || !datos) return;
+    const folRaw = datos.folio_pase || datos.folio || '0001';
+    const folClean = String(folRaw).includes('-') ? String(folRaw).split('-').pop() : String(folRaw);
+    const fechaTxt = datos.fecha_formateada || datos.fecha || obtenerFechaFormateada();
+    const nombreTxt = (datos.nombreFull || datos.nombre || datos.matricula || '').toUpperCase();
+    const gradoTxt = datos.grado != null ? String(datos.grado) : '';
+    const grupoTxt = datos.grupo != null ? String(datos.grupo) : '';
+    const espTxt = (datos.especialidad || '').toUpperCase();
+    const horaTxt = datos.hora_salida || datos.hora || '';
+    const motTxt = (datos.motivo || '').toUpperCase();
+
+    const setTexto = (sel, val) => {
+        const el = nodo.querySelector(sel);
+        if (el) el.innerText = val;
+    };
+
+    setTexto('#prevFolio', folClean);
+    setTexto('#prevFecha', fechaTxt);
+    setTexto('#prevNombre', nombreTxt);
+    setTexto('#prevGrado', gradoTxt);
+    setTexto('#prevGpo', grupoTxt);
+    setTexto('#prevEsp', espTxt);
+    setTexto('#prevHora', horaTxt);
+    setTexto('#prevMot', motTxt);
+}
+
+async function convertirImagenesPaseABase64(contenedor) {
+    if (!contenedor) return;
+    const imgs = Array.from(contenedor.querySelectorAll('img'));
+    await Promise.all(imgs.map(img => new Promise(resolve => {
+        const procesar = (sourceImg, w, h) => {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = w || sourceImg.naturalWidth || 150;
+                canvas.height = h || sourceImg.naturalHeight || 150;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(sourceImg, 0, 0, canvas.width, canvas.height);
+                img.src = canvas.toDataURL('image/png');
+                const dispW = img.width || parseInt(window.getComputedStyle(img).width, 10) || 70;
+                if (canvas.width > 0 && canvas.height > 0 && dispW > 0) {
+                    const dispH = Math.round((canvas.height / canvas.width) * dispW);
+                    img.style.width = dispW + 'px';
+                    img.style.height = dispH + 'px';
+                }
+            } catch (e) {
+                // Continuar con src original si falla conversión canvas
+            }
+            resolve();
+        };
+
+        if (img.complete && img.naturalWidth > 0) {
+            procesar(img, img.naturalWidth, img.naturalHeight);
+        } else {
+            const tempImg = new Image();
+            tempImg.crossOrigin = 'anonymous';
+            tempImg.onload = () => procesar(tempImg, tempImg.naturalWidth, tempImg.naturalHeight);
+            tempImg.onerror = () => resolve();
+            tempImg.src = img.src;
+        }
+    })));
+}
+
+async function generarPdfPaseIndividual(datosPase, nombreArchivo) {
+    const original = document.getElementById('contenedorPaseReal');
+    if (!original || typeof html2pdf === 'undefined') return;
+
+    // Asegurar que la vista previa original también tenga todos los datos sincronizados
+    poblarNodoPase(original, datosPase);
+
+    const scrollXPrev = window.scrollX || window.pageXOffset || 0;
+    const scrollYPrev = window.scrollY || window.pageYOffset || 0;
+
+    const clonPDF = original.cloneNode(true);
+    clonPDF.removeAttribute('id');
+    clonPDF.classList.remove('mx-auto');
+    poblarNodoPase(clonPDF, datosPase);
+
+    // Estilos explícitos para garantizar que ningún borde ni la sección inferior de firmas se corten
+    clonPDF.style.width = '100%';
+    clonPDF.style.maxWidth = '100%';
+    clonPDF.style.minWidth = '0';
+    clonPDF.style.height = 'auto';
+    clonPDF.style.minHeight = 'auto';
+    clonPDF.style.margin = '0 auto';
+    clonPDF.style.padding = '18px 22px 30px 22px';
+    clonPDF.style.boxSizing = 'border-box';
+    clonPDF.style.boxShadow = 'none';
+    clonPDF.style.border = '1.5px solid #c8b44a';
+    clonPDF.style.background = '#FFFAB9';
+    clonPDF.style.overflow = 'visible';
+    clonPDF.style.pageBreakInside = 'avoid';
+
+    const firmasEl = clonPDF.querySelector('.fila-firmas');
+    if (firmasEl) {
+        firmasEl.style.marginTop = '26px';
+        firmasEl.style.marginBottom = '4px';
+        firmasEl.style.paddingBottom = '4px';
+        firmasEl.style.pageBreakInside = 'avoid';
+    }
+
+    // Contenedor de página con ancho seguro (736px < 755px disponibles en Letter con margen 8mm) y holgura inferior
+    const pdfWrapper = document.createElement('div');
+    pdfWrapper.style.width = '736px';
+    pdfWrapper.style.maxWidth = '736px';
+    pdfWrapper.style.margin = '0 auto';
+    pdfWrapper.style.padding = '8px 8px 34px 8px';
+    pdfWrapper.style.background = '#ffffff';
+    pdfWrapper.style.boxSizing = 'border-box';
+    pdfWrapper.style.display = 'block';
+    pdfWrapper.style.overflow = 'visible';
+    pdfWrapper.appendChild(clonPDF);
+
+    const tempContainer = document.createElement('div');
+    tempContainer.style.position = 'absolute';
+    tempContainer.style.left = '0';
+    tempContainer.style.top = '0';
+    tempContainer.style.width = '736px';
+    tempContainer.style.background = '#ffffff';
+    tempContainer.style.zIndex = '-9999';
+    tempContainer.style.pointerEvents = 'none';
+    tempContainer.style.overflow = 'visible';
+    tempContainer.appendChild(pdfWrapper);
+    document.body.appendChild(tempContainer);
+
+    try {
+        window.scrollTo(0, 0);
+        await convertirImagenesPaseABase64(clonPDF);
+        await new Promise(r => setTimeout(r, 120));
+
+        const opciones = {
+            margin: [8, 8, 10, 8],
+            filename: nombreArchivo,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: {
+                scale: 2,
+                useCORS: true,
+                allowTaint: true,
+                backgroundColor: '#ffffff',
+                scrollY: 0,
+                scrollX: 0
+            },
+            jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' }
+        };
+
+        await html2pdf().set(opciones).from(pdfWrapper).save();
+    } finally {
+        if (document.body.contains(tempContainer)) {
+            document.body.removeChild(tempContainer);
+        }
+        window.scrollTo(scrollXPrev, scrollYPrev);
+    }
+}
+
 async function guardarPaseIndividual() {
 	const rol = (localStorage.getItem('userRole') || 'ADMIN').toUpperCase();
     if (rol !== "ADMIN" && rol !== "ORIENTACION") {
@@ -273,9 +427,9 @@ async function guardarPaseIndividual() {
 
     const mot = document.getElementById('motInd').value.trim();
     const hora = document.getElementById('horaInd').value;
-    const folio = document.getElementById('prevFolio').innerText;
+    const folio = document.getElementById('prevFolio').innerText.trim();
 
-    if (!mot || !hora || folio === "----") { 
+    if (!mot || !hora || !folio || folio === "----") { 
         return Swal.fire("Campos Incompletos", "El motivo y la hora son obligatorios.", "warning"); 
     }
 
@@ -283,6 +437,7 @@ async function guardarPaseIndividual() {
     const pat = alumnoPase.apepat || alumnoPase.primerApellido || '';
     const matApe = alumnoPase.apemat || alumnoPase.segundoApellido || '';
     const hoy = obtenerFechaLocal();
+    const fechaFormateada = document.getElementById('prevFecha')?.innerText?.trim() || obtenerFechaFormateada();
 
     const datosPase = {
         _id: `IND-${folio}-${mat}-${hoy}`,
@@ -298,7 +453,8 @@ async function guardarPaseIndividual() {
         motivo: mot,
         estatus_vigencia: true,
         estatus: 'AUTORIZADO',
-        fecha: hoy
+        fecha: hoy,
+        fecha_formateada: fechaFormateada
     };
 
     try {
@@ -310,37 +466,8 @@ async function guardarPaseIndividual() {
             body: JSON.stringify(datosPase)
         });
 
-        const original = document.getElementById('contenedorPaseReal');
-        const clonPDF = original.cloneNode(true);
-        clonPDF.removeAttribute('id');
-        clonPDF.style.boxShadow = 'none';
-        clonPDF.style.margin = '0 auto';
-        clonPDF.style.width = '750px';
-        clonPDF.style.maxWidth = '750px';
+        await generarPdfPaseIndividual(datosPase, `Pase_${folio}_${mat}.pdf`);
 
-        const tempContainer = document.createElement('div');
-        tempContainer.style.position = 'fixed';
-        tempContainer.style.left = '-9999px';
-        tempContainer.style.top = '0';
-        tempContainer.style.width = '750px';
-        tempContainer.style.background = '#ffffff';
-        tempContainer.appendChild(clonPDF);
-        document.body.appendChild(tempContainer);
-
-        const opciones = {
-            margin: [10, 10, 10, 10], 
-            filename: `Pase_${folio}_${mat}.pdf`,
-            image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: { scale: 2, useCORS: true, scrollY: 0, scrollX: 0 },
-            jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' }
-        };
-        
-        if (typeof html2pdf !== 'undefined') {
-            await html2pdf().set(opciones).from(clonPDF).save();
-        }
-        if (document.body.contains(tempContainer)) {
-            document.body.removeChild(tempContainer);
-        }
         await Swal.fire({ icon: 'success', title: '¡Pase Autorizado!', confirmButtonColor: '#7b1b37' });
         limpiarFormularioPase();
         escucharPasesGlobales();
@@ -568,13 +695,16 @@ async function confirmarEliminarPase(idPase) {
 }
 
 function inicializarPaseIndividual() {
+    const map = { 'motInd': 'prevMot', 'horaInd': 'prevHora' };
     ['motInd', 'horaInd'].forEach(id => {
         const el = document.getElementById(id);
-        if(el) el.addEventListener('input', (e) => {
-            const map = { 'motInd': 'prevMot', 'horaInd': 'prevHora' };
+        if (!el) return;
+        const sync = (e) => {
             const target = document.getElementById(map[id]);
-            if (target) target.innerText = e.target.value.toUpperCase();
-        });
+            if (target) target.innerText = (e.target.value || '').toUpperCase();
+        };
+        el.addEventListener('input', sync);
+        el.addEventListener('change', sync);
     });
 }
 

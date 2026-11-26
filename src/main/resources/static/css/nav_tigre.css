@@ -272,6 +272,16 @@ textarea::placeholder {
     box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35) !important;
 }
 
+/* 11. MODO PANTALLA COMPLETA / INMERSIVO (SOPORTE NATIVO + FALLBACK iOS) */
+body.modo-inmersivo-fullscreen #sidebar-wrapper {
+    margin-left: calc(-1 * var(--sidebar-width)) !important;
+    transform: translateX(calc(-1 * var(--sidebar-width))) !important;
+}
+body.modo-inmersivo-fullscreen .navbar {
+    padding-top: 0.45rem !important;
+    padding-bottom: 0.45rem !important;
+}
+
 @media (max-width: 576px) {
     .tigre-trigger {
         width: 38px;

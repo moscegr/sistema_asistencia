@@ -63,10 +63,11 @@
 
     .tigre-btn i { font-size: 1rem; line-height: 1; pointer-events: none; }
 
-    .tigre-btn.btn-profile:hover { background: #0088cc; color: #fff; transform: scale(1.12); }
-    .tigre-btn.btn-logout:hover  { background: #e53e3e; color: #fff; transform: scale(1.12); }
-    .tigre-btn.btn-home:hover    { background: #38a169; color: #fff; transform: scale(1.12); }
-    .tigre-btn.btn-back:hover    { background: rgba(255,255,255,0.25); color: #fff; transform: scale(1.12); }
+    .tigre-btn.btn-profile:hover    { background: #0088cc; color: #fff; transform: scale(1.12); }
+    .tigre-btn.btn-logout:hover     { background: #e53e3e; color: #fff; transform: scale(1.12); }
+    .tigre-btn.btn-home:hover       { background: #38a169; color: #fff; transform: scale(1.12); }
+    .tigre-btn.btn-back:hover       { background: rgba(255,255,255,0.25); color: #fff; transform: scale(1.12); }
+    .tigre-btn.btn-fullscreen:hover { background: #805ad5; color: #fff; transform: scale(1.12); }
 
     /* ── ETIQUETA SIN BURBUJA (SOLO TEXTO) ── */
     .label-tigre {
@@ -171,6 +172,16 @@
                     <span class="label-tigre">
                         Escritorio
                         <span class="lbl-action">Ir al inicio</span>
+                    </span>
+                </button>
+
+                <div class="tigre-divider"></div>
+
+                <button class="tigre-btn btn-fullscreen" id="btnHeaderFullscreen" onclick="togglePantallaCompleta()" title="Pantalla Completa">
+                    <i class="bi bi-arrows-fullscreen" id="iconHeaderFullscreen"></i>
+                    <span class="label-tigre">
+                        <span id="txtHeaderFullscreen">Pantalla completa</span>
+                        <span class="lbl-action" id="subHeaderFullscreen">Ampliar vista</span>
                     </span>
                 </button>
 

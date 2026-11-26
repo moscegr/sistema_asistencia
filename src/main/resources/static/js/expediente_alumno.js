@@ -884,10 +884,10 @@ function descargarPdfDocumentoActual() {
     Swal.fire({ title: 'Generando PDF...', didOpen: () => Swal.showLoading() });
     
     const opt = {
-        margin: [8, 8, 8, 8],
+        margin: [8, 8, 10, 8],
         filename: `${titulo}.pdf`,
         image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true },
+        html2canvas: { scale: 2, useCORS: true, scrollY: 0, scrollX: 0 },
         jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' }
     };
     html2pdf().set(opt).from(el).save().then(() => {

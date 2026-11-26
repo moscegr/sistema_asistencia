@@ -301,3 +301,109 @@ document.addEventListener("input", function(e) {
         }
     }
 }, true);
+
+// 7. CONTROL GLOBAL DE PANTALLA COMPLETA (FULLSCREEN API + FALLBACK iOS)
+function esPantallaCompletaActiva() {
+    return Boolean(
+        document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        document.mozFullScreenElement ||
+        document.msFullscreenElement ||
+        document.body.classList.contains('modo-inmersivo-fullscreen')
+    );
+}
+
+function actualizarIconosPantallaCompleta() {
+    const activo = esPantallaCompletaActiva();
+    const iconHeader = document.getElementById('iconHeaderFullscreen');
+    const txtHeader = document.getElementById('txtHeaderFullscreen');
+    const subHeader = document.getElementById('subHeaderFullscreen');
+
+    if (iconHeader) {
+        iconHeader.className = activo ? 'bi bi-fullscreen-exit' : 'bi bi-arrows-fullscreen';
+    }
+    if (txtHeader) {
+        txtHeader.innerText = activo ? 'Salir de pantalla' : 'Pantalla completa';
+    }
+    if (subHeader) {
+        subHeader.innerText = activo ? 'Restaurar vista' : 'Ampliar vista';
+    }
+
+    document.querySelectorAll('.btn-toggle-fullscreen').forEach(btn => {
+        const icon = btn.querySelector('i');
+        const span = btn.querySelector('.lbl-fullscreen-btn');
+        if (icon) {
+            icon.className = activo ? 'bi bi-fullscreen-exit me-1' : 'bi bi-arrows-fullscreen me-1';
+        }
+        if (span) {
+            span.innerText = activo ? 'Salir Pantalla Completa' : 'Pantalla Completa';
+        }
+    });
+}
+
+async function togglePantallaCompleta() {
+    const docEl = document.documentElement;
+    const isNativeFS = Boolean(
+        document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        document.mozFullScreenElement ||
+        document.msFullscreenElement
+    );
+
+    if (isNativeFS) {
+        try {
+            if (document.exitFullscreen) await document.exitFullscreen();
+            else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+            else if (document.mozCancelFullScreen) await document.mozCancelFullScreen();
+            else if (document.msExitFullscreen) await document.msExitFullscreen();
+        } catch (e) {
+            console.warn("Error al salir de pantalla completa:", e);
+        }
+        document.body.classList.remove('modo-inmersivo-fullscreen');
+        actualizarIconosPantallaCompleta();
+        return;
+    }
+
+    if (document.body.classList.contains('modo-inmersivo-fullscreen')) {
+        document.body.classList.remove('modo-inmersivo-fullscreen');
+        actualizarIconosPantallaCompleta();
+        return;
+    }
+
+    const reqFS = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.mozRequestFullScreen || docEl.msRequestFullscreen;
+    if (reqFS) {
+        try {
+            await reqFS.call(docEl);
+            actualizarIconosPantallaCompleta();
+            return;
+        } catch (err) {
+            console.warn("Fullscreen API nativo no permitido o en iOS Safari, activando modo inmersivo:", err);
+        }
+    }
+
+    // Fallback para iOS Safari (iPhone) donde requestFullscreen en documentElement no está soportado por Apple
+    document.body.classList.add('modo-inmersivo-fullscreen');
+    cerrarSidebarMovil();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    actualizarIconosPantallaCompleta();
+
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+    if (isIOS && !isStandalone && typeof Swal !== 'undefined') {
+        Swal.fire({
+            icon: 'info',
+            title: 'Modo Inmersivo Activado',
+            html: '<small>Se ocultó el menú lateral para maximizar el área de trabajo.<br><b>Tip en iPhone/iPad:</b> Toca el botón <b>Compartir</b> <i class="bi bi-box-arrow-up"></i> en Safari y selecciona <b>"Agregar a pantalla de inicio"</b> para abrir el sistema a pantalla completa real sin barras del navegador.</small>',
+            toast: true,
+            position: 'bottom-end',
+            timer: 5000,
+            showConfirmButton: false
+        });
+    }
+}
+
+['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(evt => {
+    document.addEventListener(evt, actualizarIconosPantallaCompleta);
+});
+
+window.togglePantallaCompleta = togglePantallaCompleta;

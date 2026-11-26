@@ -134,14 +134,38 @@ async function abrirCamaraWebcamAlumno() {
     const modalEl = document.getElementById('modalCamaraWebcamAlumno');
     if (!video || !modalEl) return;
 
+    const esLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    if ((!window.isSecureContext && !esLocal) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Conexión HTTPS Requerida en iOS / Móvil',
+            html: 'En dispositivos iOS (iPhone/iPad) el navegador bloquea la cámara en conexiones <b>HTTP</b>.<br><br>Por favor ingresa mediante <b>HTTPS</b> o usa el botón <b>"Elegir archivo"</b> para tomar la foto directamente con la cámara nativa de tu iPhone.',
+            confirmButtonColor: '#7b1b37'
+        });
+        return;
+    }
+
     try {
         if (streamWebcamAlumno) {
             streamWebcamAlumno.getTracks().forEach(t => t.stop());
         }
-        streamWebcamAlumno = await navigator.mediaDevices.getUserMedia({
-            video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }
-        });
+        try {
+            streamWebcamAlumno = await navigator.mediaDevices.getUserMedia({
+                video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+                audio: false
+            });
+        } catch (eConstraint) {
+            streamWebcamAlumno = await navigator.mediaDevices.getUserMedia({
+                video: true,
+                audio: false
+            });
+        }
+        video.setAttribute('playsinline', 'true');
+        video.setAttribute('webkit-playsinline', 'true');
+        video.muted = true;
+        video.playsInline = true;
         video.srcObject = streamWebcamAlumno;
+        try { await video.play(); } catch (ePlay) {}
 
         const modal = new bootstrap.Modal(modalEl);
         modal.show();
@@ -150,7 +174,7 @@ async function abrirCamaraWebcamAlumno() {
         Swal.fire({
             icon: 'error',
             title: 'Error de Cámara',
-            text: 'No se pudo acceder a la webcam. Verifique los permisos de su navegador.',
+            html: 'No se pudo acceder a la cámara. Verifica que hayas otorgado permisos de cámara al navegador (en iOS Safari: toca <b>aA &rarr; Configuración del sitio web &rarr; Cámara: Permitir</b>) o usa el botón de seleccionar archivo para tomar la foto.',
             confirmButtonColor: '#7b1b37'
         });
     }

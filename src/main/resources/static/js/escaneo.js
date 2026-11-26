@@ -248,8 +248,109 @@ function reproducirBeepError() {
 
 let html5QrCode = null;
 
+function esDispositivoIOS() {
+    return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+           (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+function verificarContextoSeguroCamara() {
+    const esLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    if (!window.isSecureContext && !esLocal) {
+        return {
+            ok: false,
+            titulo: 'Conexión HTTPS Requerida en iOS / Móviles',
+            mensaje: `Estás accediendo mediante una conexión no segura (<b>http://${location.host}</b>). Por políticas de seguridad de Apple (iOS Safari) y navegadores móviles, el acceso a la cámara está bloqueado en HTTP. Abre el sistema usando <b>https://</b>.`
+        };
+    }
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+        return {
+            ok: false,
+            titulo: 'API de Cámara Bloqueada o No Disponible',
+            mensaje: esDispositivoIOS()
+                ? 'Safari en iOS ha bloqueado <code>navigator.mediaDevices</code> porque la página no está bajo <b>HTTPS</b> o se abrió desde un navegador embebido restringido. Abre la dirección con <b>https://</b> directamente en Safari.'
+                : 'El navegador actual no permite acceder a la cámara web o requiere conexión segura HTTPS.'
+        };
+    }
+    return { ok: true };
+}
+
+function mostrarAlertaErrorCamara(err, modo = 'QR') {
+    const alertaBox = document.getElementById('alertaCamaraIOS');
+    const tituloEl = document.getElementById('tituloErrorCamara');
+    const detalleEl = document.getElementById('detalleErrorCamara');
+
+    const checkSeguridad = verificarContextoSeguroCamara();
+    let titulo = 'No se pudo iniciar la cámara';
+    let detalle = 'Verifique que la cámara esté conectada y con permisos habilitados.';
+
+    if (!checkSeguridad.ok) {
+        titulo = checkSeguridad.titulo;
+        detalle = checkSeguridad.mensaje;
+    } else if (err) {
+        const errName = String(err.name || err).toLowerCase();
+        const errMsg = String(err.message || err).toLowerCase();
+
+        if (errName.includes('notallowed') || errName.includes('permission') || errMsg.includes('permission')) {
+            titulo = 'Permiso de Cámara Denegado';
+            detalle = esDispositivoIOS()
+                ? 'En iPhone/iPad: toca el icono <b>"aA"</b> o configuración en la barra de direcciones de Safari &rarr; <b>Configuración del sitio web</b> &rarr; <b>Cámara: Permitir</b>, o presiona el botón de abajo para solicitar acceso.'
+                : 'El navegador bloqueó el permiso de la cámara. Haz clic en el icono del candado en la barra de direcciones, permite el uso de la Cámara y presiona "Activar Cámara Ahora".';
+        } else if (errName.includes('notfound') || errName.includes('devicesnotfound')) {
+            titulo = 'Cámara No Detectada';
+            detalle = 'No se encontró ninguna cámara disponible en este dispositivo.';
+        } else if (errName.includes('notreadable') || errName.includes('trackstart')) {
+            titulo = 'Cámara en Uso por Otra Aplicación';
+            detalle = 'La cámara está siendo ocupada por otra pestaña o aplicación. Ciérrala y presiona "Activar Cámara Ahora".';
+        } else if (esDispositivoIOS()) {
+            titulo = 'Activación Manual Requerida en iOS';
+            detalle = 'iOS Safari requiere tocar el botón para autorizar e iniciar la transmisión de video en vivo.';
+        }
+    }
+
+    if (alertaBox && tituloEl && detalleEl) {
+        tituloEl.innerHTML = titulo;
+        detalleEl.innerHTML = detalle;
+        alertaBox.style.display = 'block';
+    }
+}
+
+function ocultarAlertaErrorCamara() {
+    const alertaBox = document.getElementById('alertaCamaraIOS');
+    if (alertaBox) alertaBox.style.display = 'none';
+}
+
+function asegurarAtributosVideoIOS(contenedorId) {
+    const cont = document.getElementById(contenedorId);
+    if (!cont) return;
+    const videos = cont.querySelectorAll('video');
+    videos.forEach(v => {
+        v.setAttribute('playsinline', 'true');
+        v.setAttribute('webkit-playsinline', 'true');
+        v.setAttribute('muted', 'true');
+        v.muted = true;
+        v.playsInline = true;
+    });
+}
+
+async function reintentarAccesoCamaraManual() {
+    ocultarAlertaErrorCamara();
+    if (escaneoFacialActivo) {
+        escaneoFacialActivo = false;
+        await toggleReconocimientoFacial();
+    } else {
+        await inicializarLectorQR();
+    }
+}
+window.reintentarAccesoCamaraManual = reintentarAccesoCamaraManual;
+
 async function inicializarLectorQR() {
     if (typeof Html5Qrcode === 'undefined') return;
+
+    const checkSeguridad = verificarContextoSeguroCamara();
+    if (!checkSeguridad.ok) {
+        mostrarAlertaErrorCamara(null, 'QR');
+        return;
+    }
 
     if (html5QrCode) {
         try {
@@ -262,25 +363,31 @@ async function inicializarLectorQR() {
     if (!readerEl) return;
     readerEl.innerHTML = "";
 
-    // Motor QR optimizado con aceleración nativa por GPU (BarcodeDetector API)
+    // En iOS Safari, BarcodeDetector experimental puede fallar silenciosamente; lo desactivamos en iOS para máxima compatibilidad
+    const usarBarcodeNativo = !esDispositivoIOS();
+
     html5QrCode = new Html5Qrcode("reader", {
-        formatsToSupport: [ 0 ], // 0 = QR_CODE únicamente (máxima velocidad de decodificación)
+        formatsToSupport: [ 0 ], // 0 = QR_CODE únicamente
         experimentalFeatures: {
-            useBarCodeDetectorIfSupported: true // Decodificación nativa por hardware en Chrome/Android/iOS/Edge
+            useBarCodeDetectorIfSupported: usarBarcodeNativo
         },
         verbose: false
     });
 
     const config = {
-        fps: 30, // 30 cuadros por segundo para escaneo continuo
+        fps: esDispositivoIOS() ? 20 : 30,
         qrbox: (viewfinderWidth, viewfinderHeight) => {
             const minDim = Math.min(viewfinderWidth, viewfinderHeight);
-            const size = Math.max(160, Math.floor(minDim * 0.75));
+            const size = Math.max(150, Math.floor(minDim * 0.75));
             return { width: size, height: size };
         },
-        aspectRatio: 1.0,
         disableFlip: false
     };
+
+    // En escritorio mantenemos aspectRatio 1.0; en iOS omitimos aspectRatio estricto para evitar OverconstrainedError en el sensor de cámara
+    if (!esDispositivoIOS()) {
+        config.aspectRatio = 1.0;
+    }
 
     try {
         await html5QrCode.start(
@@ -289,20 +396,40 @@ async function inicializarLectorQR() {
             (decodedText) => onScanSuccess(decodedText, false),
             (errorMessage) => {}
         );
+        asegurarAtributosVideoIOS('reader');
+        ocultarAlertaErrorCamara();
     } catch (err) {
-        console.warn("Intentando cámaras disponibles para lector QR...", err);
+        console.warn("Intentando fallback de cámara para lector QR...", err);
         try {
-            const cameras = await Html5Qrcode.getCameras();
-            if (cameras && cameras.length > 0) {
-                await html5QrCode.start(
-                    cameras[0].id,
-                    config,
-                    (decodedText) => onScanSuccess(decodedText, false),
-                    (errorMessage) => {}
-                );
+            // Segundo intento con cámara frontal o cualquier cámara disponible (sin restricciones rígidas)
+            await html5QrCode.start(
+                { facingMode: "user" },
+                config,
+                (decodedText) => onScanSuccess(decodedText, false),
+                (errorMessage) => {}
+            );
+            asegurarAtributosVideoIOS('reader');
+            ocultarAlertaErrorCamara();
+        } catch (err2) {
+            try {
+                const cameras = await Html5Qrcode.getCameras();
+                if (cameras && cameras.length > 0) {
+                    const camPreferida = cameras[cameras.length - 1].id || cameras[0].id;
+                    await html5QrCode.start(
+                        camPreferida,
+                        config,
+                        (decodedText) => onScanSuccess(decodedText, false),
+                        (errorMessage) => {}
+                    );
+                    asegurarAtributosVideoIOS('reader');
+                    ocultarAlertaErrorCamara();
+                } else {
+                    mostrarAlertaErrorCamara(err2, 'QR');
+                }
+            } catch (e3) {
+                console.error("Error al iniciar cámara QR:", e3);
+                mostrarAlertaErrorCamara(e3, 'QR');
             }
-        } catch (e2) {
-            console.error("Error al iniciar cámara QR:", e2);
         }
     }
 }
@@ -1482,24 +1609,49 @@ async function toggleReconocimientoFacial() {
         }
 
         try {
-            streamReconocimiento = await navigator.mediaDevices.getUserMedia({
-                video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" }
-            });
+            const checkSeguridad = verificarContextoSeguroCamara();
+            if (!checkSeguridad.ok) {
+                throw new Error(checkSeguridad.mensaje);
+            }
+
+            try {
+                streamReconocimiento = await navigator.mediaDevices.getUserMedia({
+                    video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" },
+                    audio: false
+                });
+            } catch (errConstraint) {
+                // Fallback para iOS Safari cuando las restricciones de resolución causan OverconstrainedError
+                streamReconocimiento = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: "user" },
+                    audio: false
+                });
+            }
+
             if (video) {
+                video.setAttribute('playsinline', 'true');
+                video.setAttribute('webkit-playsinline', 'true');
+                video.setAttribute('muted', 'true');
+                video.muted = true;
+                video.playsInline = true;
                 video.srcObject = streamReconocimiento;
-                video.onloadedmetadata = () => {
-                    video.play();
+                video.onloadedmetadata = async () => {
+                    try { await video.play(); } catch (ePlay) {}
+                    ocultarAlertaErrorCamara();
                     escaneoFacialActivo = true;
                     procesarFotogramasFaciales();
                 };
             }
         } catch (err) {
             console.error("Error al acceder a la cámara para FaceID:", err);
+            mostrarAlertaErrorCamara(err, 'FACEID');
             Swal.fire({
                 icon: 'error',
-                title: 'Error de Cámara',
-                text: 'No se pudo acceder a la cámara frontal para el reconocimiento facial.'
+                title: 'Error de Cámara (Face ID)',
+                html: verificarContextoSeguroCamara().ok
+                    ? 'No se pudo acceder a la cámara frontal. Verifique que Safari/Chrome tenga permiso de Cámara en este sitio.'
+                    : verificarContextoSeguroCamara().mensaje
             });
+            escaneoFacialActivo = true; // Para que el toggle regrese limpiamente a estado QR
             toggleReconocimientoFacial();
         }
     } else {
