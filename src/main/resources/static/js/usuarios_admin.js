@@ -1983,52 +1983,56 @@ async function generarCanvasCredencialPersonalFrente(user) {
         const selloInstitucionalSrc = cfgSistemaPersonal.sello_institucional_url || cfgSistemaPersonal.sello_institucional_base64 || '';
 
         container.innerHTML = `
-            <div id="cardPersFrenteTemp" style="width: 54mm; height: 85.6mm; background: #ffffff; border: 1.5px solid #7b1b37; border-radius: 8px; position: relative; box-shadow: none; overflow: hidden; font-family: 'DM Sans', Arial, sans-serif; text-align: center; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between;">
-                <div style="background: linear-gradient(135deg, #7b1b37 0%, #4a0d1e 100%); height: 12mm; min-height: 12mm; max-height: 12mm; box-sizing: border-box; padding: 2.5px 8px; color: white; display: flex; align-items: center; justify-content: space-between; border-bottom: 2.5px solid #d4af37; border-radius: 0 0 12px 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.15);">
-                    <img src="${logoEscuelaSrc}" crossorigin="anonymous" style="width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid #ffffff; object-fit: contain; background: #fff; padding: 1.5px; image-rendering: -webkit-optimize-contrast; image-rendering: high-quality;" onerror="if(!this.src.includes('logo_aniversario.jpg')) this.src='/img/logo_aniversario.jpg';">
-                    <div style="text-align: center; flex: 1; margin: 0 4px; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px;">
-                        <div style="font-size: 10.5px; font-weight: 900; letter-spacing: 0.6px; text-transform: uppercase; color: #ffffff; line-height: 1; margin: 0;">${nomPlantel}</div>
-                        <div style="font-size: 5.5px; font-weight: 800; background: rgba(255,255,255,0.22); height: 11px; padding: 0 8px 0.5px 8px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; color: #ffe699; letter-spacing: 0.5px; line-height: 1; box-sizing: border-box;">CREDENCIAL DE PERSONAL</div>
+            <div id="cardPersFrenteTemp" style="width: 54mm; height: 85.6mm; background: linear-gradient(180deg, #ffffff 0%, #fdf8f9 60%, #f8eef1 100%); border: 1.8px solid #7b1b37; border-radius: 8px; position: relative; box-shadow: none; overflow: hidden; font-family: 'DM Sans', Arial, sans-serif; text-align: center; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between;">
+                <div style="position: absolute; top: 10mm; left: -12mm; width: 32mm; height: 32mm; border-radius: 50%; background: radial-gradient(circle, rgba(212,175,55,0.14) 0%, rgba(212,175,55,0) 70%); pointer-events: none; z-index: 0;"></div>
+                <div style="position: absolute; bottom: 8mm; right: -10mm; width: 30mm; height: 30mm; border-radius: 50%; background: radial-gradient(circle, rgba(123,27,55,0.10) 0%, rgba(123,27,55,0) 70%); pointer-events: none; z-index: 0;"></div>
+                <div style="position: absolute; top: 12.8mm; bottom: 8.5mm; left: 0; width: 1.2mm; background: linear-gradient(180deg, #d4af37 0%, #7b1b37 50%, #d4af37 100%); opacity: 0.85; pointer-events: none; z-index: 1;"></div>
+
+                <div style="background: linear-gradient(135deg, #7b1b37 0%, #420a1a 100%); height: 12.8mm; min-height: 12.8mm; max-height: 12.8mm; box-sizing: border-box; padding: 2px 6px; color: white; display: flex; align-items: center; justify-content: space-between; border-bottom: 2.5px solid #d4af37; border-radius: 0 0 11px 11px; box-shadow: 0 2px 6px rgba(0,0,0,0.22); position: relative; z-index: 2;">
+                    <img src="${logoEscuelaSrc}" crossorigin="anonymous" style="width: 30px; height: 30px; border-radius: 50%; border: 1.8px solid #d4af37; object-fit: contain; background: #fff; padding: 1.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.3); image-rendering: -webkit-optimize-contrast; image-rendering: high-quality;" onerror="if(!this.src.includes('logo_aniversario.jpg')) this.src='/img/logo_aniversario.jpg';">
+                    <div style="text-align: center; flex: 1; margin: 0 2px; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px;">
+                        <div style="font-size: 12.2px; font-weight: 900; letter-spacing: 0.6px; text-transform: uppercase; color: #ffffff; line-height: 1; margin: 0; text-shadow: 0 1px 2px rgba(0,0,0,0.35); white-space: nowrap;">${nomPlantel}</div>
+                        <div style="font-size: 5.7px; font-weight: 900; background: linear-gradient(90deg, #f3d478 0%, #d4af37 100%); height: 11.5px; padding: 0 6px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; color: #3d0919; letter-spacing: 0.2px; line-height: 1; box-sizing: border-box; white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,0.2);">CREDENCIAL DE PERSONAL</div>
                     </div>
-                    <img src="${logoInicioSrc}" crossorigin="anonymous" style="width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid #ffffff; object-fit: contain; background: #fff; padding: 1.5px; image-rendering: -webkit-optimize-contrast; image-rendering: high-quality;" onerror="if(!this.src.includes('tigres.png')) this.src='/img/tigres.png';">
+                    <img src="${logoInicioSrc}" crossorigin="anonymous" style="width: 30px; height: 30px; border-radius: 50%; border: 1.8px solid #d4af37; object-fit: contain; background: #fff; padding: 1.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.3); image-rendering: -webkit-optimize-contrast; image-rendering: high-quality;" onerror="if(!this.src.includes('tigres.png')) this.src='/img/tigres.png';">
                 </div>
                 
-                <div style="padding: 2px 8px; flex: 1; display: flex; flex-direction: column; justify-content: space-evenly;">
+                <div style="padding: 2px 7px 2px 8px; flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; position: relative; z-index: 2;">
                     <div style="margin: 0 auto; position: relative; display: inline-block;">
-                        <div style="width: 26mm; height: 32mm; background: #f1f5f9; border: 2.5px solid #7b1b37; border-radius: 8px; overflow: hidden; box-shadow: 0 3px 8px rgba(123, 27, 55, 0.25); display: flex; align-items: center; justify-content: center; position: relative;">
+                        <div style="width: 25.5mm; height: 30.5mm; background: #f1f5f9; border: 2.5px solid #7b1b37; outline: 1px solid #d4af37; border-radius: 8px; overflow: hidden; box-shadow: 0 3px 8px rgba(123, 27, 55, 0.25); display: flex; align-items: center; justify-content: center; position: relative;">
                             <img src="${fotoSrc}" crossorigin="anonymous" style="width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: -webkit-optimize-contrast; image-rendering: high-quality;" onerror="if(!this.src.includes('default_avatar.png')) this.src='/img/default_avatar.png';" />
                         </div>
                         ${selloInstitucionalSrc ? `
-                            <img src="${selloInstitucionalSrc}" crossorigin="anonymous" style="position: absolute; right: -10mm; bottom: -5.5mm; width: 20mm; height: 20mm; z-index: 10; pointer-events: none; object-fit: contain; mix-blend-mode: multiply; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.08));" onerror="this.style.display='none';">
+                            <img src="${selloInstitucionalSrc}" crossorigin="anonymous" style="position: absolute; right: -10.5mm; bottom: -3.2mm; width: 19.5mm; height: 19.5mm; z-index: 10; pointer-events: none; object-fit: contain; mix-blend-mode: multiply; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.08));" onerror="this.style.display='none';">
                         ` : ''}
                     </div>
                     
                     <div style="margin: 1px 0;">
-                        <div style="font-size: 9.5px; font-weight: 900; color: #0f172a; text-transform: uppercase; line-height: 1.15; padding: 0 2px;">${nombre}</div>
+                        <div style="font-size: 10.6px; font-weight: 900; color: #000000; text-transform: uppercase; line-height: 1.12; padding: 0 2px; letter-spacing: 0.15px;">${nombre}</div>
                         <div style="margin-top: 2px;">
-                            <span style="background: ${colorRol}; color: #ffffff; font-size: 6.5px; font-weight: 800; padding: 2px 10px; border-radius: 10px; letter-spacing: 0.5px; text-transform: uppercase; display: inline-block; box-shadow: 0 1px 2px rgba(0,0,0,0.12);">${rol}</span>
+                            <span style="background: ${colorRol}; color: #ffffff; font-size: 7.4px; font-weight: 900; padding: 2px 12px; border-radius: 10px; border: 1px solid #d4af37; letter-spacing: 0.6px; text-transform: uppercase; display: inline-block; box-shadow: 0 1px 3px rgba(0,0,0,0.18);">${rol}</span>
                         </div>
                     </div>
                     
-                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 4px 7px; text-align: left; font-size: 6.5px; line-height: 1.45;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed #cbd5e1; padding-bottom: 2px; margin-bottom: 2px;">
-                            <span style="color: #64748b; font-weight: 700;">RFC:</span>
-                            <span style="color: #7b1b37; font-weight: 900; font-size: 8px; letter-spacing: 0.5px;">${rfc}</span>
+                    <div style="background: #ffffff; border: 1.4px solid #7b1b37; border-left: 3.5px solid #7b1b37; border-radius: 7px; padding: 4px 6px; text-align: left; font-size: 7.5px; line-height: 1.45; box-shadow: 0 1px 4px rgba(123,27,55,0.10);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #dec3ca; padding-bottom: 2px; margin-bottom: 2px;">
+                            <span style="color: #5a1228; font-weight: 900; font-size: 7.5px;">RFC:</span>
+                            <span style="color: #7b1b37; font-weight: 900; font-size: 9.6px; letter-spacing: 0.45px;">${rfc}</span>
                         </div>
-                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed #cbd5e1; padding-bottom: 2px; margin-bottom: 2px;">
-                            <span style="color: #64748b; font-weight: 700;">TURNO:</span>
-                            <span style="color: #0f172a; font-weight: 800;">${turno.toUpperCase()}</span>
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #dec3ca; padding-bottom: 2px; margin-bottom: 2px;">
+                            <span style="color: #5a1228; font-weight: 900; font-size: 7.5px;">TURNO:</span>
+                            <span style="color: #000000; font-weight: 900; font-size: 8.4px;">${turno.toUpperCase()}</span>
                         </div>
                         <div style="display: flex; justify-content: space-between; align-items: center;">
-                            <span style="color: #64748b; font-weight: 700;">ADSCRIPCIÓN:</span>
-                            <span style="color: #334155; font-weight: 800;">PLANTEL ${nomPlantel.toUpperCase()}</span>
+                            <span style="color: #5a1228; font-weight: 900; font-size: 7.5px;">ADSCRIPCIÓN:</span>
+                            <span style="color: #000000; font-weight: 900; font-size: 8.2px;">PLANTEL ${nomPlantel.toUpperCase()}</span>
                         </div>
                     </div>
                 </div>
                 
-                <div style="background: linear-gradient(135deg, #7b1b37 0%, #4a0d1e 100%); color: #ffffff; height: 8.5mm; min-height: 8.5mm; max-height: 8.5mm; box-sizing: border-box; padding: 2px 6px; border-top: 2px solid #d4af37; border-radius: 12px 12px 0 0; display: flex; align-items: center; justify-content: center;">
-                    <div style="text-align: center; width: 100%; font-size: 6px; font-weight: 900; letter-spacing: 0.5px; text-transform: uppercase; color: #ffffff;">
-                        <span>VIGENCIA <span>${(vigencia || '').toUpperCase()}</span></span>
+                <div style="background: linear-gradient(135deg, #7b1b37 0%, #420a1a 100%); color: #ffffff; height: 8.5mm; min-height: 8.5mm; max-height: 8.5mm; box-sizing: border-box; padding: 2px 6px; border-top: 2.2px solid #d4af37; border-radius: 11px 11px 0 0; display: flex; align-items: center; justify-content: center; position: relative; z-index: 2;">
+                    <div style="text-align: center; width: 100%; font-size: 8px; font-weight: 900; letter-spacing: 0.7px; text-transform: uppercase; color: #ffe699; text-shadow: 0 1px 2px rgba(0,0,0,0.3);">
+                        <span>★ VIGENCIA <span>${(vigencia || '').toUpperCase()}</span> ★</span>
                     </div>
                 </div>
             </div>
@@ -2047,7 +2051,7 @@ async function generarCanvasCredencialPersonalFrente(user) {
 
         try {
             const canvas = await html2canvas(targetEl, {
-                scale: 3,
+                scale: 4,
                 useCORS: true,
                 allowTaint: true,
                 backgroundColor: '#ffffff',
@@ -2056,7 +2060,7 @@ async function generarCanvasCredencialPersonalFrente(user) {
             });
 
             container.innerHTML = "";
-            resolve(canvas.toDataURL("image/jpeg", 0.95));
+            resolve(canvas.toDataURL("image/jpeg", 0.98));
         } catch (err) {
             console.error("Error renderizando canvas credencial frente:", err);
             container.innerHTML = "";
@@ -2093,44 +2097,46 @@ async function generarCanvasCredencialPersonalReverso(user) {
         const firmaDirectorSrc = cfgSistemaPersonal.firma_director_url || cfgSistemaPersonal.firma_director_base64 || '';
 
         container.innerHTML = `
-            <div id="cardPersReversoTemp" style="width: 54mm; height: 85.6mm; background: #ffffff; border: 1.5px solid #7b1b37; border-radius: 8px; position: relative; box-shadow: none; overflow: hidden; font-family: 'DM Sans', Arial, sans-serif; text-align: center; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between;">
-                <div style="background: linear-gradient(135deg, #7b1b37 0%, #4a0d1e 100%); height: 12mm; min-height: 12mm; max-height: 12mm; box-sizing: border-box; padding: 2.5px 8px; color: white; display: flex; align-items: center; justify-content: space-between; border-bottom: 2.5px solid #d4af37; border-radius: 0 0 12px 12px;">
-                    <img src="${logoEscuelaSrc}" crossorigin="anonymous" style="width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid #ffffff; object-fit: contain; background: #fff; padding: 1.5px; image-rendering: -webkit-optimize-contrast; image-rendering: high-quality;" onerror="if(!this.src.includes('logo_aniversario.jpg')) this.src='/img/logo_aniversario.jpg';">
-                    <div style="text-align: center; flex: 1; margin: 0 4px; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px;">
-                        <div style="font-size: 10.5px; font-weight: 900; letter-spacing: 0.6px; text-transform: uppercase; color: #ffffff; line-height: 1; margin: 0;">${nomPlantel}</div>
-                        <div style="font-size: 5.5px; font-weight: 800; background: rgba(255,255,255,0.22); height: 11px; padding: 0 8px 0.5px 8px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; color: #ffe699; letter-spacing: 0.5px; line-height: 1; box-sizing: border-box;">CONTROL Y ACCESO BIOMÉTRICO</div>
+            <div id="cardPersReversoTemp" style="width: 54mm; height: 85.6mm; background: linear-gradient(180deg, #ffffff 0%, #fdf8f9 60%, #f8eef1 100%); border: 1.8px solid #7b1b37; border-radius: 8px; position: relative; box-shadow: none; overflow: hidden; font-family: 'DM Sans', Arial, sans-serif; text-align: center; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between;">
+                <div style="position: absolute; top: 12.8mm; bottom: 9.2mm; right: 0; width: 1.2mm; background: linear-gradient(180deg, #d4af37 0%, #7b1b37 50%, #d4af37 100%); opacity: 0.85; pointer-events: none; z-index: 1;"></div>
+
+                <div style="background: linear-gradient(135deg, #7b1b37 0%, #420a1a 100%); height: 12.8mm; min-height: 12.8mm; max-height: 12.8mm; box-sizing: border-box; padding: 2px 6px; color: white; display: flex; align-items: center; justify-content: space-between; border-bottom: 2.5px solid #d4af37; border-radius: 0 0 11px 11px; position: relative; z-index: 2;">
+                    <img src="${logoEscuelaSrc}" crossorigin="anonymous" style="width: 30px; height: 30px; border-radius: 50%; border: 1.8px solid #d4af37; object-fit: contain; background: #fff; padding: 1.5px; image-rendering: -webkit-optimize-contrast; image-rendering: high-quality;" onerror="if(!this.src.includes('logo_aniversario.jpg')) this.src='/img/logo_aniversario.jpg';">
+                    <div style="text-align: center; flex: 1; margin: 0 2px; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px;">
+                        <div style="font-size: 12.2px; font-weight: 900; letter-spacing: 0.6px; text-transform: uppercase; color: #ffffff; line-height: 1; margin: 0; text-shadow: 0 1px 2px rgba(0,0,0,0.35); white-space: nowrap;">${nomPlantel}</div>
+                        <div style="font-size: 5.4px; font-weight: 900; background: linear-gradient(90deg, #f3d478 0%, #d4af37 100%); height: 11.5px; padding: 0 5px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; color: #3d0919; letter-spacing: 0.1px; line-height: 1; box-sizing: border-box; white-space: nowrap;">CONTROL Y ACCESO BIOMÉTRICO</div>
                     </div>
-                    <img src="${logoInicioSrc}" crossorigin="anonymous" style="width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid #ffffff; object-fit: contain; background: #fff; padding: 1.5px; image-rendering: -webkit-optimize-contrast; image-rendering: high-quality;" onerror="if(!this.src.includes('tigres.png')) this.src='/img/tigres.png';">
+                    <img src="${logoInicioSrc}" crossorigin="anonymous" style="width: 30px; height: 30px; border-radius: 50%; border: 1.8px solid #d4af37; object-fit: contain; background: #fff; padding: 1.5px; image-rendering: -webkit-optimize-contrast; image-rendering: high-quality;" onerror="if(!this.src.includes('tigres.png')) this.src='/img/tigres.png';">
                 </div>
                 
-                <div style="padding: 3px 6px; flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; align-items: center;">
-                    <div style="background: #ffffff; border: 1.5px solid #7b1b37; border-radius: 8px; padding: 3px; box-shadow: 0 2px 6px rgba(123, 27, 55, 0.15);">
+                <div style="padding: 3px 6px; flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; align-items: center; position: relative; z-index: 2;">
+                    <div style="background: #ffffff; border: 2px solid #7b1b37; outline: 1px solid #d4af37; border-radius: 8px; padding: 3.5px 5px; box-shadow: 0 2px 6px rgba(123, 27, 55, 0.18);">
                         <div style="width: 24mm; height: 24mm; margin: 0 auto;">
                             <img src="${qrImgData}" crossorigin="anonymous" style="width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated;">
                         </div>
-                        <div style="font-size: 5.2px; font-weight: 800; color: #7b1b37; letter-spacing: 0.5px; margin-top: 1px;">ESCANEAME PARA ACCESO</div>
+                        <div style="font-size: 6.8px; font-weight: 900; color: #7b1b37; letter-spacing: 0.5px; margin-top: 2px;">ESCANÉAME PARA ACCESO</div>
                     </div>
                     
-                    <div style="font-size: 5.5px; font-weight: 600; color: #475569; line-height: 1.25; margin: 1.5px auto; max-width: 48mm;">
+                    <div style="font-size: 6.8px; font-weight: 800; color: #111827; line-height: 1.25; margin: 1px auto; max-width: 49mm; background: rgba(123,27,55,0.05); border-left: 2.5px solid #7b1b37; border-radius: 4px; padding: 3px 5px;">
                         Esta credencial es personal e intransferible. Acredita al portador como personal adscrito al plantel educativo ${nomPlantel}.
                     </div>
                     
-                    <div style="width: 100%; margin-top: 1px; display: flex; flex-direction: column; align-items: center;">
-                        <div style="height: 17mm; width: 44mm; display: flex; align-items: flex-end; justify-content: center; margin-bottom: 1px;">
-                            ${firmaDirectorSrc ? `<img src="${firmaDirectorSrc}" crossorigin="anonymous" style="max-height: 17mm; max-width: 44mm; object-fit: contain; display: block; mix-blend-mode: multiply;" onerror="this.style.display='none';">` : ''}
+                    <div style="width: 100%; margin-top: 0; display: flex; flex-direction: column; align-items: center;">
+                        <div style="height: 15.5mm; width: 44mm; display: flex; align-items: flex-end; justify-content: center; margin-bottom: 1px;">
+                            ${firmaDirectorSrc ? `<img src="${firmaDirectorSrc}" crossorigin="anonymous" style="max-height: 15.5mm; max-width: 44mm; object-fit: contain; display: block; mix-blend-mode: multiply;" onerror="this.style.display='none';">` : ''}
                         </div>
-                        <div style="width: 44mm; border-bottom: 1.5px solid #334155; margin: 0 auto 2px auto;"></div>
-                        <div style="font-size: 7.5px; font-weight: 900; color: #0f172a; text-transform: uppercase;">${director}</div>
-                        <div style="font-size: 5.6px; color: #64748b; font-weight: 700;">Director del Plantel ${nomPlantel}</div>
+                        <div style="width: 45mm; border-bottom: 1.8px solid #0f172a; margin: 0 auto 2px auto;"></div>
+                        <div style="font-size: 8.8px; font-weight: 900; color: #000000; text-transform: uppercase; letter-spacing: 0.25px;">${director}</div>
+                        <div style="font-size: 6.8px; color: #7b1b37; font-weight: 900; text-transform: uppercase; letter-spacing: 0.25px;">Director del Plantel ${nomPlantel}</div>
                     </div>
                 </div>
                 
-                <div style="background: linear-gradient(135deg, #7b1b37 0%, #4a0d1e 100%); color: #ffffff; height: 8.5mm; min-height: 8.5mm; max-height: 8.5mm; box-sizing: border-box; padding: 2px 6px; border-top: 2px solid #d4af37; border-radius: 10px 10px 0 0; display: flex; flex-direction: column; justify-content: center;">
-                    <div style="display: flex; justify-content: space-between; font-size: 5.2px; font-weight: 800; letter-spacing: 0.3px; margin-bottom: 0.5px;">
+                <div style="background: linear-gradient(135deg, #7b1b37 0%, #420a1a 100%); color: #ffffff; height: 9.2mm; min-height: 9.2mm; max-height: 9.2mm; box-sizing: border-box; padding: 2px 6px; border-top: 2.2px solid #d4af37; border-radius: 10px 10px 0 0; display: flex; flex-direction: column; justify-content: center; position: relative; z-index: 2;">
+                    <div style="display: flex; justify-content: space-between; font-size: 6.4px; font-weight: 900; letter-spacing: 0.3px; margin-bottom: 1px; color: #ffffff;">
                         <span>CLAVE CCT: ${cct}</span>
                         ${telPlantel ? `<span>TEL: ${telPlantel}</span>` : ''}
                     </div>
-                    ${dirPlantel ? `<div style="font-size: 4.4px; font-weight: 600; color: #ffe699; line-height: 1.15; text-align: center; word-break: break-word;">${dirPlantel}</div>` : ''}
+                    ${dirPlantel ? `<div style="font-size: 5.5px; font-weight: 800; color: #ffe699; line-height: 1.15; text-align: center; word-break: break-word;">${dirPlantel}</div>` : ''}
                 </div>
             </div>
         `;
@@ -2148,7 +2154,7 @@ async function generarCanvasCredencialPersonalReverso(user) {
 
         try {
             const canvas = await html2canvas(targetEl, {
-                scale: 3,
+                scale: 4,
                 useCORS: true,
                 allowTaint: true,
                 backgroundColor: '#ffffff',
@@ -2157,7 +2163,7 @@ async function generarCanvasCredencialPersonalReverso(user) {
             });
 
             container.innerHTML = "";
-            resolve(canvas.toDataURL("image/jpeg", 0.95));
+            resolve(canvas.toDataURL("image/jpeg", 0.98));
         } catch (err) {
             console.error("Error renderizando canvas credencial reverso:", err);
             container.innerHTML = "";
