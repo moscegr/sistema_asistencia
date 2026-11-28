@@ -165,10 +165,18 @@ public class Alumno {
     public void setFotoBase64(String fotoBase64) { this.fotoBase64 = fotoBase64; }
 
     public String obtenerRespaldoBase64() {
-        if (fotoBase64 != null && fotoBase64.startsWith("data:image/")) return fotoBase64;
-        if (fotoUrl != null && fotoUrl.startsWith("data:image/")) return fotoUrl;
-        if (foto_url != null && foto_url.startsWith("data:image/")) return foto_url;
-        if (foto != null && foto.startsWith("data:image/")) return foto;
+        if (com.cbtis134.sistema.config.ImageOptimizer.esBase64Imagen(fotoBase64)) {
+            return com.cbtis134.sistema.config.ImageOptimizer.normalizarDataUri(fotoBase64);
+        }
+        if (com.cbtis134.sistema.config.ImageOptimizer.esBase64Imagen(fotoUrl)) {
+            return com.cbtis134.sistema.config.ImageOptimizer.normalizarDataUri(fotoUrl);
+        }
+        if (com.cbtis134.sistema.config.ImageOptimizer.esBase64Imagen(foto_url)) {
+            return com.cbtis134.sistema.config.ImageOptimizer.normalizarDataUri(foto_url);
+        }
+        if (com.cbtis134.sistema.config.ImageOptimizer.esBase64Imagen(foto)) {
+            return com.cbtis134.sistema.config.ImageOptimizer.normalizarDataUri(foto);
+        }
         return null;
     }
 

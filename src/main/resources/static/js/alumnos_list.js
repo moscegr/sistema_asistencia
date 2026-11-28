@@ -197,7 +197,8 @@ async function verExpedienteQuick(matricula) {
 
         const fotoEl = document.getElementById('modalFoto');
         if (fotoEl) {
-            const src = alumnoSeleccionado.fotoUrl || alumnoSeleccionado.foto_url || alumnoSeleccionado.foto || '/img/default_avatar.png';
+            let src = alumnoSeleccionado.fotoUrl || alumnoSeleccionado.foto_url || alumnoSeleccionado.foto || `/uploads/alumnos/${encodeURIComponent(matricula)}.jpg?v=2`;
+            if (src.startsWith('/uploads/') && !src.includes('?')) src += '?v=2';
             fotoEl.src = src;
         }
 

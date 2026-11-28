@@ -17,15 +17,16 @@ function obtenerUrlFotoAlumnoAltaResolucion(alumno) {
     if (fotoTemporalAlumno) return fotoTemporalAlumno;
 
     const mat = (alumno.ncontrol || alumno.matricula || alumno.curp || alumno.id || '').toString().trim();
+    const asegurarVersionUrl = (u) => (u.includes('?') ? u : `${u}?v=2`);
 
     // 1. Si la URL ya apunta directamente a un archivo físico en /uploads/
-    if (alumno.fotoUrl && alumno.fotoUrl.startsWith('/uploads/')) return alumno.fotoUrl;
-    if (alumno.foto_url && alumno.foto_url.startsWith('/uploads/')) return alumno.foto_url;
-    if (alumno.foto && alumno.foto.startsWith('/uploads/')) return alumno.foto;
+    if (alumno.fotoUrl && alumno.fotoUrl.startsWith('/uploads/')) return asegurarVersionUrl(alumno.fotoUrl);
+    if (alumno.foto_url && alumno.foto_url.startsWith('/uploads/')) return asegurarVersionUrl(alumno.foto_url);
+    if (alumno.foto && alumno.foto.startsWith('/uploads/')) return asegurarVersionUrl(alumno.foto);
 
-    // 2. Si cuenta con matrícula/número de control, solicitar SIEMPRE el archivo físico en uploads
+    // 2. Si cuenta con matrícula/número de control, solicitar SIEMPRE el archivo físico en uploads con cache-bust
     if (mat) {
-        return `/uploads/alumnos/${encodeURIComponent(mat)}.jpg`;
+        return `/uploads/alumnos/${encodeURIComponent(mat)}.jpg?v=2`;
     }
 
     // 3. Fallbacks si no es una cadena Base64 pesada de la base de datos

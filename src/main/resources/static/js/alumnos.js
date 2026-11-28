@@ -109,7 +109,9 @@ async function verificarEdicion() {
             
             const fotoExistente = d.fotoUrl || d.foto_url || d.foto;
             if (fotoExistente) {
-                fotoPerfilGlobal = fotoExistente;
+                fotoPerfilGlobal = (fotoExistente.startsWith('/uploads/') && !fotoExistente.includes('?'))
+                    ? `${fotoExistente}?v=2`
+                    : fotoExistente;
                 mostrarFotoPreview(fotoPerfilGlobal);
             }
             

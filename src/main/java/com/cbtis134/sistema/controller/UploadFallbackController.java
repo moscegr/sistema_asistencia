@@ -100,7 +100,7 @@ public class UploadFallbackController {
                 MediaType mt = inferirMediaType(target.getName());
                 return ResponseEntity.ok()
                         .contentType(mt)
-                        .header(HttpHeaders.CACHE_CONTROL, "public, max-age=60, must-revalidate")
+                        .header(HttpHeaders.CACHE_CONTROL, "no-cache, must-revalidate")
                         .body(data);
             } catch (Exception ignored) {}
         }
@@ -117,9 +117,9 @@ public class UploadFallbackController {
                 Usuario u = optUser.get();
                 String base64 = null;
                 if (u.getFotoBase64() != null && ImageOptimizer.esBase64Imagen(u.getFotoBase64())) {
-                    base64 = u.getFotoBase64();
+                    base64 = ImageOptimizer.normalizarDataUri(u.getFotoBase64());
                 } else if (u.getFotoUrl() != null && ImageOptimizer.esBase64Imagen(u.getFotoUrl())) {
-                    base64 = u.getFotoUrl();
+                    base64 = ImageOptimizer.normalizarDataUri(u.getFotoUrl());
                 }
 
                 if (base64 != null) {
@@ -129,7 +129,7 @@ public class UploadFallbackController {
                     if (bytesImg != null && bytesImg.length > 0) {
                         return ResponseEntity.ok()
                                 .contentType(MediaType.IMAGE_JPEG)
-                                .header(HttpHeaders.CACHE_CONTROL, "public, max-age=3600")
+                                .header(HttpHeaders.CACHE_CONTROL, "no-cache, must-revalidate")
                                 .body(bytesImg);
                     }
                 }
@@ -137,24 +137,18 @@ public class UploadFallbackController {
             return servirDefaultAvatar();
         }
 
-        if ("alumnos".equals(safeCat) && alumnoRepository != null) {
-            Optional<Alumno> optAlumno = alumnoRepository.findFirstByNcontrolOrMatricula(idKey, idKey)
-                    .or(() -> alumnoRepository.findById(idKey))
-                    .or(() -> alumnoRepository.findFirstByCurp(idKey));
-
-            if (optAlumno.isPresent()) {
-                Alumno a = optAlumno.get();
-                String base64 = a.obtenerRespaldoBase64();
-
-                if (base64 != null && ImageOptimizer.esBase64Imagen(base64)) {
-                    ImageOptimizer.restaurarArchivoEnDisco("alumnos", cleanNombre, base64);
-                    byte[] bytesImg = ImageOptimizer.decodificarBase64Seguro(base64);
-                    if (bytesImg != null && bytesImg.length > 0) {
-                        return ResponseEntity.ok()
-                                .contentType(MediaType.IMAGE_JPEG)
-                                .header(HttpHeaders.CACHE_CONTROL, "public, max-age=3600")
-                                .body(bytesImg);
-                    }
+        if ("alumnos".equals(safeCat)) {
+            String base64 = buscarBase64AlumnoEnMongo(idKey);
+            if (base64 != null && ImageOptimizer.esBase64Imagen(base64)) {
+                String normB64 = ImageOptimizer.normalizarDataUri(base64);
+                ImageOptimizer.restaurarArchivoEnDisco("alumnos", cleanNombre, normB64);
+                byte[] bytesImg = ImageOptimizer.decodificarBase64Seguro(normB64);
+                if (bytesImg != null && bytesImg.length > 0) {
+                    MediaType mt = normB64.startsWith("data:image/png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG;
+                    return ResponseEntity.ok()
+                            .contentType(mt)
+                            .header(HttpHeaders.CACHE_CONTROL, "no-cache, must-revalidate")
+                            .body(bytesImg);
                 }
             }
             return servirDefaultAvatar();
@@ -174,7 +168,18 @@ public class UploadFallbackController {
     }
 
     private ResponseEntity<byte[]> servirDefaultAvatar() {
-        return servirRecursoClasspath("/static/img/default_avatar.png", MediaType.IMAGE_PNG);
+        try (InputStream in = getClass().getResourceAsStream("/static/img/default_avatar.png")) {
+            if (in != null) {
+                byte[] data = in.readAllBytes();
+                return ResponseEntity.ok()
+                        .contentType(MediaType.IMAGE_PNG)
+                        .header(HttpHeaders.CACHE_CONTROL, "no-cache, no-store, must-revalidate")
+                        .header(HttpHeaders.PRAGMA, "no-cache")
+                        .header(HttpHeaders.EXPIRES, "0")
+                        .body(data);
+            }
+        } catch (Exception ignored) {}
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
     }
 
     private ResponseEntity<byte[]> servirRecursoClasspath(String classpathLocation, MediaType mediaType) {
@@ -190,11 +195,78 @@ public class UploadFallbackController {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
     }
 
+    /**
+     * Busca exhaustivamente la fotografía en Base64 de un alumno en MongoDB,
+     * soportando matrículas almacenadas como String o Number (Long), registros duplicados
+     * y cualquier campo donde se haya guardado la imagen (fotoBase64, fotoUrl, foto_url, foto, etc.).
+     */
+    private String buscarBase64AlumnoEnMongo(String idKey) {
+        if (idKey == null || idKey.isBlank()) return null;
+
+        // 1. Búsqueda directa en documentos BSON crudos con soporte para String y Long y múltiples coincidencias
+        if (mongoTemplate != null) {
+            try {
+                List<org.springframework.data.mongodb.core.query.Criteria> crits = new ArrayList<>();
+                crits.add(org.springframework.data.mongodb.core.query.Criteria.where("ncontrol").is(idKey));
+                crits.add(org.springframework.data.mongodb.core.query.Criteria.where("matricula").is(idKey));
+                crits.add(org.springframework.data.mongodb.core.query.Criteria.where("_id").is(idKey));
+                crits.add(org.springframework.data.mongodb.core.query.Criteria.where("curp").is(idKey.toUpperCase()));
+                try {
+                    long numKey = Long.parseLong(idKey);
+                    crits.add(org.springframework.data.mongodb.core.query.Criteria.where("ncontrol").is(numKey));
+                    crits.add(org.springframework.data.mongodb.core.query.Criteria.where("matricula").is(numKey));
+                } catch (NumberFormatException ignored) {}
+
+                org.springframework.data.mongodb.core.query.Query q = new org.springframework.data.mongodb.core.query.Query(
+                        new org.springframework.data.mongodb.core.query.Criteria().orOperator(crits.toArray(new org.springframework.data.mongodb.core.query.Criteria[0]))
+                );
+                List<org.bson.Document> docs = mongoTemplate.find(q, org.bson.Document.class, "alumnos");
+                for (org.bson.Document doc : docs) {
+                    String b64 = extraerBase64DeDocumento(doc);
+                    if (b64 != null) return b64;
+                }
+            } catch (Exception ignored) {}
+        }
+
+        // 2. Fallback por AlumnoRepository
+        if (alumnoRepository != null) {
+            try {
+                Optional<Alumno> optAlumno = alumnoRepository.findFirstByNcontrolOrMatricula(idKey, idKey)
+                        .or(() -> alumnoRepository.findById(idKey))
+                        .or(() -> alumnoRepository.findFirstByCurp(idKey));
+                if (optAlumno.isPresent()) {
+                    return optAlumno.get().obtenerRespaldoBase64();
+                }
+            } catch (Exception ignored) {}
+        }
+        return null;
+    }
+
+    private String extraerBase64DeDocumento(org.bson.Document doc) {
+        if (doc == null) return null;
+        String[] camposPrioritarios = {"fotoBase64", "foto_base64", "fotoUrl", "foto_url", "foto", "imagen", "avatar", "photo"};
+        for (String campo : camposPrioritarios) {
+            Object val = doc.get(campo);
+            if (val instanceof String s && ImageOptimizer.esBase64Imagen(s)) {
+                return ImageOptimizer.normalizarDataUri(s);
+            }
+        }
+        // Revisar cualquier otro campo String del documento por si se importó con otro nombre de columna
+        for (String key : doc.keySet()) {
+            Object val = doc.get(key);
+            if (val instanceof String s && ImageOptimizer.esBase64Imagen(s)) {
+                return ImageOptimizer.normalizarDataUri(s);
+            }
+        }
+        return null;
+    }
+
     private File buscarArchivoEnDisco(String safeCat, String cleanNombre) {
         List<File> baseDirs = new ArrayList<>();
         baseDirs.add(new File(ImageOptimizer.getUploadDir()));
         baseDirs.add(new File("/app/uploads"));
         baseDirs.add(new File(System.getProperty("user.dir"), "uploads"));
+        baseDirs.add(new File(System.getProperty("java.io.tmpdir"), "cbtis_uploads"));
 
         for (File base : baseDirs) {
             if (base == null || !base.exists()) continue;

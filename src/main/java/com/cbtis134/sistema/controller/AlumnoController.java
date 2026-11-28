@@ -38,28 +38,96 @@ public class AlumnoController {
 
     private void sanitizarFotoUrlParaUploads(Alumno a) {
         if (a == null) return;
-        migrarFotoAlumnoSiBase64(a);
-
         String mat = a.getNcontrol() != null && !a.getNcontrol().isBlank() ? a.getNcontrol().trim()
                 : (a.getMatricula() != null && !a.getMatricula().isBlank() ? a.getMatricula().trim() : (a.getId() != null ? a.getId().trim() : null));
 
         if (mat != null && !mat.isEmpty()) {
-            String rutaEsperada = "/uploads/alumnos/" + mat + ".jpg";
-            boolean tieneRespaldoBd = a.getFotoBase64() != null && ImageOptimizer.esBase64Imagen(a.getFotoBase64());
-            boolean tieneBase64Url = a.getFotoUrl() != null && ImageOptimizer.esBase64Imagen(a.getFotoUrl());
-            boolean existeEnDisco = ImageOptimizer.existeArchivoEnDisco(a.getFotoUrl()) || ImageOptimizer.existeArchivoEnDisco(rutaEsperada);
-
-            if (tieneRespaldoBd || tieneBase64Url || existeEnDisco) {
-                if (a.getFotoUrl() == null || a.getFotoUrl().isBlank() || tieneBase64Url) {
-                    a.setFotoUrl(rutaEsperada);
+            String respaldoB64 = a.obtenerRespaldoBase64();
+            if (respaldoB64 != null) {
+                if (a.getFotoBase64() == null || !ImageOptimizer.esBase64Imagen(a.getFotoBase64())) {
+                    a.setFotoBase64(ImageOptimizer.optimizarFotoPerfil(respaldoB64));
                 }
-            } else {
-                // Si no tiene foto ni en MongoDB ni en disco, limpiar URL huérfana para no mostrar ícono falso de foto
-                a.setFotoUrl(null);
+                String rutaBase = "/uploads/alumnos/" + mat + ".jpg";
+                if (!ImageOptimizer.existeArchivoEnDisco(rutaBase)) {
+                    ImageOptimizer.restaurarArchivoEnDisco("alumnos", mat + ".jpg", a.getFotoBase64());
+                }
+                if (a.getFotoUrl() == null || a.getFotoUrl().isBlank() || ImageOptimizer.esBase64Imagen(a.getFotoUrl())) {
+                    a.setFotoUrl(rutaBase + "?v=" + (a.getFotoBase64().hashCode() & 0x7fffffff));
+                } else if (!a.getFotoUrl().contains("?v=")) {
+                    a.setFotoUrl(a.getFotoUrl() + "?v=" + (a.getFotoBase64().hashCode() & 0x7fffffff));
+                }
+            } else if (a.getFotoUrl() == null || a.getFotoUrl().isBlank() || ImageOptimizer.esBase64Imagen(a.getFotoUrl())) {
+                a.setFotoUrl("/uploads/alumnos/" + mat + ".jpg?v=2");
+            } else if (a.getFotoUrl().startsWith("/uploads/") && !a.getFotoUrl().contains("?v=")) {
+                a.setFotoUrl(a.getFotoUrl() + "?v=2");
             }
             // Evitar inflar la respuesta JSON de listado con cadenas pesadas Base64
             a.setFotoBase64(null);
         }
+    }
+
+    @GetMapping("/diagnostico-fotos")
+    public ResponseEntity<java.util.Map<String, Object>> diagnosticarYRestaurarFotos() {
+        List<org.bson.Document> docs = mongoTemplate.findAll(org.bson.Document.class, "alumnos");
+        int totalAlumnos = docs.size();
+        int conBase64EnMongo = 0;
+        int conArchivoEnDisco = 0;
+        int restauradosADisco = 0;
+        int respaldadosEnMongoDesdeDisco = 0;
+
+        for (org.bson.Document doc : docs) {
+            Object ncObj = doc.get("ncontrol") != null ? doc.get("ncontrol") : doc.get("matricula");
+            String mat = ncObj != null ? String.valueOf(ncObj).trim() : (doc.get("_id") != null ? String.valueOf(doc.get("_id")).trim() : "");
+            if (mat.isEmpty()) continue;
+
+            String b64 = null;
+            for (String campo : new String[]{"fotoBase64", "foto_base64", "fotoUrl", "foto_url", "foto", "imagen", "avatar"}) {
+                Object val = doc.get(campo);
+                if (val instanceof String s && ImageOptimizer.esBase64Imagen(s)) {
+                    b64 = ImageOptimizer.normalizarDataUri(s);
+                    break;
+                }
+            }
+
+            String rutaDisco = "/uploads/alumnos/" + mat + ".jpg";
+            boolean enDisco = ImageOptimizer.existeArchivoEnDisco(rutaDisco);
+
+            if (b64 != null) {
+                conBase64EnMongo++;
+                if (!enDisco) {
+                    if (ImageOptimizer.restaurarArchivoEnDisco("alumnos", mat + ".jpg", b64)) {
+                        restauradosADisco++;
+                        enDisco = true;
+                    }
+                }
+                if (doc.get("fotoBase64") == null || !ImageOptimizer.esBase64Imagen(String.valueOf(doc.get("fotoBase64")))) {
+                    doc.put("fotoBase64", ImageOptimizer.optimizarFotoPerfil(b64));
+                    doc.put("fotoUrl", rutaDisco);
+                    mongoTemplate.save(doc, "alumnos");
+                }
+            } else if (enDisco) {
+                String recuperado = ImageOptimizer.leerArchivoDiscoComoBase64(rutaDisco);
+                if (recuperado != null) {
+                    doc.put("fotoBase64", recuperado);
+                    doc.put("fotoUrl", rutaDisco);
+                    mongoTemplate.save(doc, "alumnos");
+                    respaldadosEnMongoDesdeDisco++;
+                    conBase64EnMongo++;
+                }
+            }
+            if (enDisco) {
+                conArchivoEnDisco++;
+            }
+        }
+
+        java.util.Map<String, Object> res = new java.util.LinkedHashMap<>();
+        res.put("total_alumnos_bd", totalAlumnos);
+        res.put("con_foto_base64_en_mongodb", conBase64EnMongo);
+        res.put("con_archivo_fisico_en_disco", conArchivoEnDisco);
+        res.put("restaurados_de_mongodb_a_disco", restauradosADisco);
+        res.put("respaldados_de_disco_a_mongodb", respaldadosEnMongoDesdeDisco);
+        res.put("upload_dir_activo", ImageOptimizer.getUploadDir());
+        return ResponseEntity.ok(res);
     }
 
     @GetMapping("/{id}")
@@ -127,9 +195,6 @@ public class AlumnoController {
                         alumnoRepository.save(a);
                     } catch (Exception ignored) {}
                 }
-            } else {
-                // No existe ni en MongoDB (fotoBase64) ni en disco
-                a.setFotoUrl(null);
             }
         }
     }

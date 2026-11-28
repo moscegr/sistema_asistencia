@@ -510,6 +510,8 @@ public class ConfiguracionController {
                         zis.closeEntry();
                     }
                 }
+                // Sincronizar archivos multimedia extraídos en disco hacia fotoBase64 en MongoDB para persistencia permanente
+                sincronizarMultimediaExtraidaConMongo();
             } else if (filename.endsWith(".json")) {
                 // Procesar JSON directo
                 String jsonContent = new String(file.getBytes(), StandardCharsets.UTF_8);
@@ -535,6 +537,45 @@ public class ConfiguracionController {
             // No exponer detalles internos al cliente — solo registrar en servidor
             System.err.println("[CONFIG] Error al restaurar respaldo: " + e.getClass().getSimpleName());
             return ResponseEntity.status(500).body(Map.of("error", "Fallo al restaurar respaldo. Revisa el archivo e intenta de nuevo."));
+        }
+    }
+
+    private void sincronizarMultimediaExtraidaConMongo() {
+        try {
+            List<Document> docsAlumnos = mongoTemplate.findAll(Document.class, "alumnos");
+            for (Document doc : docsAlumnos) {
+                Object ncObj = doc.get("ncontrol") != null ? doc.get("ncontrol") : doc.get("matricula");
+                String mat = ncObj != null ? String.valueOf(ncObj).trim() : "";
+                if (mat.isEmpty()) continue;
+                String ruta = "/uploads/alumnos/" + mat + ".jpg";
+                Object actualB64 = doc.get("fotoBase64");
+                if ((!(actualB64 instanceof String s) || !ImageOptimizer.esBase64Imagen(s)) && ImageOptimizer.existeArchivoEnDisco(ruta)) {
+                    String b64 = ImageOptimizer.leerArchivoDiscoComoBase64(ruta);
+                    if (b64 != null) {
+                        doc.put("fotoBase64", b64);
+                        doc.put("fotoUrl", ruta);
+                        mongoTemplate.save(doc, "alumnos");
+                    }
+                }
+            }
+            List<Document> docsUsuarios = mongoTemplate.findAll(Document.class, "usuarios");
+            for (Document doc : docsUsuarios) {
+                Object rfcObj = doc.get("rfc") != null ? doc.get("rfc") : (doc.get("uid") != null ? doc.get("uid") : doc.get("_id"));
+                String idArch = rfcObj != null ? String.valueOf(rfcObj).trim() : "";
+                if (idArch.isEmpty()) continue;
+                String ruta = "/uploads/usuarios/" + idArch + ".jpg";
+                Object actualB64 = doc.get("fotoBase64");
+                if ((!(actualB64 instanceof String s) || !ImageOptimizer.esBase64Imagen(s)) && ImageOptimizer.existeArchivoEnDisco(ruta)) {
+                    String b64 = ImageOptimizer.leerArchivoDiscoComoBase64(ruta);
+                    if (b64 != null) {
+                        doc.put("fotoBase64", b64);
+                        doc.put("fotoUrl", ruta);
+                        mongoTemplate.save(doc, "usuarios");
+                    }
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("[CONFIG] Aviso sincronizando multimedia extraída con MongoDB: " + e.getMessage());
         }
     }
 

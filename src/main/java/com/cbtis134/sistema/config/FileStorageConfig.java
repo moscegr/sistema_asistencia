@@ -35,15 +35,8 @@ public class FileStorageConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        File dir = new File(uploadDir);
-        String location = dir.toURI().toString();
-        if (!location.endsWith("/")) {
-            location += "/";
-        }
-        
-        registry.addResourceHandler("/uploads/**")
-                .addResourceLocations(location)
-                .setCachePeriod(3600);
+        // NOTA: /uploads/** es servido íntegramente por UploadFallbackController, el cual lee de disco
+        // y si el archivo no existe en disco tras un redespliegue Docker, lo reconstruye al vuelo desde MongoDB.
 
         registry.addResourceHandler("/img/**")
                 .addResourceLocations("classpath:/static/img/");

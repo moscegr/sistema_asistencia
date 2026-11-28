@@ -50,12 +50,49 @@ public class ImageOptimizer {
     }
 
     /**
-     * Indica si la cadena corresponde a una imagen codificada en Base64 (data URI).
+     * Indica si la cadena corresponde a una imagen codificada en Base64 (con prefijo data:image/
+     * o cadena Base64 cruda de JPEG /9j/, PNG iVBORw0KGgo, WebP UklGR).
      */
     public static boolean esBase64Imagen(String valor) {
-        return valor != null
-                && valor.startsWith("data:image/")
-                && valor.contains(";base64,");
+        if (valor == null || valor.isBlank()) return false;
+        String v = valor.trim();
+        if (v.startsWith("data:image/") && v.contains(";base64,")) {
+            return true;
+        }
+        if (v.startsWith("data:") && v.contains(";base64,") && v.length() > 120) {
+            return true;
+        }
+        if (v.length() > 150 && !v.startsWith("/uploads/") && !v.startsWith("/img/") && !v.startsWith("http")) {
+            if (v.startsWith("/9j/") || v.startsWith("iVBORw0KGgo") || v.startsWith("UklGR")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Normaliza cualquier cadena Base64 (con o sin prefijo data:image/...) a un Data URI válido.
+     */
+    public static String normalizarDataUri(String valor) {
+        if (valor == null || valor.isBlank()) return null;
+        String v = valor.trim();
+        if (v.startsWith("data:image/") && v.contains(";base64,")) {
+            return v;
+        }
+        if (v.startsWith("data:") && v.contains(";base64,")) {
+            int idx = v.indexOf(";base64,");
+            return "data:image/jpeg" + v.substring(idx);
+        }
+        if (v.startsWith("/9j/")) {
+            return "data:image/jpeg;base64," + v;
+        }
+        if (v.startsWith("iVBORw0KGgo")) {
+            return "data:image/png;base64," + v;
+        }
+        if (v.startsWith("UklGR")) {
+            return "data:image/webp;base64," + v;
+        }
+        return v;
     }
 
     public static boolean requiereOptimizacion(String dataUri) {
@@ -193,33 +230,7 @@ public class ImageOptimizer {
         } catch (Exception ignored) {}
     }
 
-    public static boolean existeArchivoEnDisco(String fotoUrl) {
-        if (fotoUrl == null || !fotoUrl.startsWith("/uploads/")) {
-            return false;
-        }
-        try {
-            String cleanPath = fotoUrl;
-            int qIdx = cleanPath.indexOf('?');
-            if (qIdx >= 0) {
-                cleanPath = cleanPath.substring(0, qIdx);
-            }
-            String relPath = cleanPath.substring("/uploads/".length());
-            if (relPath.isBlank() || relPath.contains("..")) {
-                return false;
-            }
-            File baseDir = new File(getUploadDir()).getCanonicalFile();
-            File target = new File(baseDir, relPath).getCanonicalFile();
-            return target.exists() && target.isFile() && target.length() > 0;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    /**
-     * Si el archivo físico existe en disco (/uploads/...) pero el registro en MongoDB perdió su respaldo
-     * Base64, lee el archivo físico y devuelve su cadena Data URI optimizada para respaldarlo en BD.
-     */
-    public static String leerArchivoDiscoComoBase64(String fotoUrl) {
+    public static File resolverArchivoFisicoEnDisco(String fotoUrl) {
         if (fotoUrl == null || !fotoUrl.startsWith("/uploads/")) {
             return null;
         }
@@ -233,14 +244,45 @@ public class ImageOptimizer {
             if (relPath.isBlank() || relPath.contains("..")) {
                 return null;
             }
-            File baseDir = new File(getUploadDir()).getCanonicalFile();
-            File target = new File(baseDir, relPath).getCanonicalFile();
-            if (!target.exists() || !target.isFile() || target.length() == 0) {
-                return null;
+            File[] baseDirs = new File[]{
+                new File(getUploadDir()),
+                new File("/app/uploads"),
+                new File(System.getProperty("user.dir"), "uploads"),
+                new File(System.getProperty("java.io.tmpdir"), "cbtis_uploads")
+            };
+            String relSinExt = relPath.replaceAll("\\.[^./\\\\]+$", "");
+            String[] exts = new String[]{"", ".jpg", ".png", ".jpeg", ".webp", ".JPG", ".PNG", ".JPEG"};
+            for (File base : baseDirs) {
+                if (base == null || !base.exists()) continue;
+                File baseCanon = base.getCanonicalFile();
+                for (String ext : exts) {
+                    String candidateRel = ext.isEmpty() ? relPath : (relSinExt + ext);
+                    File target = new File(baseCanon, candidateRel).getCanonicalFile();
+                    if (target.getPath().startsWith(baseCanon.getPath() + File.separator)
+                            && target.exists() && target.isFile() && target.length() > 0) {
+                        return target;
+                    }
+                }
             }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    public static boolean existeArchivoEnDisco(String fotoUrl) {
+        return resolverArchivoFisicoEnDisco(fotoUrl) != null;
+    }
+
+    /**
+     * Si el archivo físico existe en disco (/uploads/...) pero el registro en MongoDB perdió su respaldo
+     * Base64, lee el archivo físico y devuelve su cadena Data URI optimizada para respaldarlo en BD.
+     */
+    public static String leerArchivoDiscoComoBase64(String fotoUrl) {
+        try {
+            File target = resolverArchivoFisicoEnDisco(fotoUrl);
+            if (target == null) return null;
             byte[] bytes = java.nio.file.Files.readAllBytes(target.toPath());
             if (bytes.length == 0) return null;
-            String mime = cleanPath.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
+            String mime = target.getName().toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
             String dataUri = "data:" + mime + ";base64," + Base64.getEncoder().encodeToString(bytes);
             return optimizarFotoPerfil(dataUri);
         } catch (Exception e) {
