@@ -175,7 +175,7 @@ function renderizarPaginaAlumnos() {
     if (total === 0) {
         if (elRango) elRango.innerText = '0 - 0';
         if (elPaginacion) elPaginacion.innerHTML = '';
-        tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-4">No se encontraron estudiantes con los filtros seleccionados.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-4">No se encontraron estudiantes con los filtros seleccionados.</td></tr>`;
         return;
     }
 
@@ -206,20 +206,22 @@ function renderizarPaginaAlumnos() {
 
         return `
             <tr>
-                <td class="fw-bold text-guinda font-monospace">${mat}</td>
-                <td class="text-start">
+                <td class="ps-3 text-start">
                     <div class="d-flex align-items-center">
                         <img src="${fotoSrc}" loading="lazy" decoding="async" class="rounded-circle me-2 border shadow-sm flex-shrink-0" style="width: 38px; height: 38px; object-fit: cover; background: #f8f9fa;" onerror="this.onerror=null; this.src='/img/default_avatar.png';" alt="${nombreCompleto}">
-                        <span class="fw-bold text-dark">${nombreCompleto}</span>
+                        <div class="lh-sm">
+                            <span class="d-block fw-bold text-dark">${nombreCompleto}</span>
+                            <small class="text-guinda fw-bold font-monospace">${mat}</small>
+                        </div>
                     </div>
                 </td>
                 <td><span class="badge bg-light text-dark border">${al.especialidad || 'N/A'}</span></td>
-                <td>${al.grado || ''}° "${al.grupo || ''}" ${al.turno || ''}</td>
-                <td>
+                <td class="text-nowrap">${al.grado || ''}° "${al.grupo || ''}" ${al.turno || ''}</td>
+                <td class="text-center">
                     <span class="badge rounded-circle p-2" style="background-color: ${colorSem};" title="${al.color_semaforo || 'Verde'}"> </span>
                 </td>
-                <td><span class="badge ${badgeClass}">${estatus}</span></td>
-                <td>
+                <td class="text-center"><span class="badge ${badgeClass}">${estatus}</span></td>
+                <td class="text-center pe-3 text-nowrap">
                     <div class="btn-group" role="group">
                         <button class="btn btn-sm btn-outline-guinda" onclick="verExpedienteQuick('${mat}')" title="Ver Ficha">
                             <i class="bi bi-eye-fill"></i>
