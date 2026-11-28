@@ -68,19 +68,32 @@ public class UsuarioController {
             if (u.getNombre() != null) {
                 u.setNombre(u.getNombre().toUpperCase());
             }
-            migrarFotoUsuarioSiBase64(u);
             String idArchivo = obtenerIdentificadorArchivoUsuario(u);
-            String rutaEsperada = "/uploads/usuarios/" + idArchivo + ".jpg";
-            boolean tieneRespaldoBd = u.getFotoBase64() != null && ImageOptimizer.esBase64Imagen(u.getFotoBase64());
-            boolean tieneBase64Url = u.getFotoUrl() != null && ImageOptimizer.esBase64Imagen(u.getFotoUrl());
-            boolean existeEnDisco = ImageOptimizer.existeArchivoEnDisco(u.getFotoUrl()) || ImageOptimizer.existeArchivoEnDisco(rutaEsperada);
+            String rutaBase = "/uploads/usuarios/" + idArchivo + ".jpg";
+            String respaldoB64 = null;
+            if (u.getFotoBase64() != null && ImageOptimizer.esBase64Imagen(u.getFotoBase64())) {
+                respaldoB64 = ImageOptimizer.normalizarDataUri(u.getFotoBase64());
+            } else if (u.getFotoUrl() != null && ImageOptimizer.esBase64Imagen(u.getFotoUrl())) {
+                respaldoB64 = ImageOptimizer.normalizarDataUri(u.getFotoUrl());
+            }
 
-            if (tieneRespaldoBd || tieneBase64Url || existeEnDisco) {
-                if (u.getFotoUrl() == null || u.getFotoUrl().isBlank() || tieneBase64Url) {
-                    u.setFotoUrl(rutaEsperada);
+            if (respaldoB64 != null) {
+                if (u.getFotoBase64() == null || !ImageOptimizer.esBase64Imagen(u.getFotoBase64())) {
+                    u.setFotoBase64(ImageOptimizer.optimizarFotoPerfil(respaldoB64));
                 }
-            } else {
-                u.setFotoUrl(null);
+                if (!ImageOptimizer.existeArchivoEnDisco(rutaBase)) {
+                    ImageOptimizer.restaurarArchivoEnDisco("usuarios", idArchivo + ".jpg", u.getFotoBase64());
+                }
+                int hashV = (u.getFotoBase64().hashCode() & 0x7fffffff);
+                if (u.getFotoUrl() == null || u.getFotoUrl().isBlank() || ImageOptimizer.esBase64Imagen(u.getFotoUrl())) {
+                    u.setFotoUrl(rutaBase + "?v=" + hashV);
+                } else if (!u.getFotoUrl().contains("?v=")) {
+                    u.setFotoUrl(u.getFotoUrl() + "?v=" + hashV);
+                }
+            } else if (u.getFotoUrl() == null || u.getFotoUrl().isBlank() || ImageOptimizer.esBase64Imagen(u.getFotoUrl())) {
+                u.setFotoUrl(rutaBase + "?v=2");
+            } else if (u.getFotoUrl().startsWith("/uploads/") && !u.getFotoUrl().contains("?v=")) {
+                u.setFotoUrl(u.getFotoUrl() + "?v=2");
             }
             u.setFotoBase64(null);
         }
@@ -126,10 +139,73 @@ public class UsuarioController {
                         usuarioRepository.save(u);
                     } catch (Exception ignored) {}
                 }
-            } else {
-                u.setFotoUrl(null);
             }
         }
+    }
+
+    @GetMapping("/diagnostico-fotos")
+    public ResponseEntity<java.util.Map<String, Object>> diagnosticarYRestaurarFotosUsuarios() {
+        List<org.bson.Document> docs = mongoTemplate.findAll(org.bson.Document.class, "usuarios");
+        int totalUsuarios = docs.size();
+        int conBase64EnMongo = 0;
+        int conArchivoEnDisco = 0;
+        int restauradosADisco = 0;
+        int respaldadosEnMongoDesdeDisco = 0;
+
+        for (org.bson.Document doc : docs) {
+            Object idObj = doc.get("rfc") != null && !String.valueOf(doc.get("rfc")).isBlank() ? doc.get("rfc")
+                    : (doc.get("uid") != null && !String.valueOf(doc.get("uid")).isBlank() ? doc.get("uid") : doc.get("_id"));
+            String idArch = idObj != null ? String.valueOf(idObj).trim() : "";
+            if (idArch.isEmpty()) continue;
+
+            String b64 = null;
+            for (String campo : new String[]{"fotoBase64", "foto_base64", "fotoUrl", "foto_url", "foto", "imagen", "avatar"}) {
+                Object val = doc.get(campo);
+                if (val instanceof String s && ImageOptimizer.esBase64Imagen(s)) {
+                    b64 = ImageOptimizer.normalizarDataUri(s);
+                    break;
+                }
+            }
+
+            String rutaDisco = "/uploads/usuarios/" + idArch + ".jpg";
+            boolean enDisco = ImageOptimizer.existeArchivoEnDisco(rutaDisco);
+
+            if (b64 != null) {
+                conBase64EnMongo++;
+                if (!enDisco) {
+                    if (ImageOptimizer.restaurarArchivoEnDisco("usuarios", idArch + ".jpg", b64)) {
+                        restauradosADisco++;
+                        enDisco = true;
+                    }
+                }
+                if (doc.get("fotoBase64") == null || !ImageOptimizer.esBase64Imagen(String.valueOf(doc.get("fotoBase64")))) {
+                    doc.put("fotoBase64", ImageOptimizer.optimizarFotoPerfil(b64));
+                    doc.put("fotoUrl", rutaDisco);
+                    mongoTemplate.save(doc, "usuarios");
+                }
+            } else if (enDisco) {
+                String recuperado = ImageOptimizer.leerArchivoDiscoComoBase64(rutaDisco);
+                if (recuperado != null) {
+                    doc.put("fotoBase64", recuperado);
+                    doc.put("fotoUrl", rutaDisco);
+                    mongoTemplate.save(doc, "usuarios");
+                    respaldadosEnMongoDesdeDisco++;
+                    conBase64EnMongo++;
+                }
+            }
+            if (enDisco) {
+                conArchivoEnDisco++;
+            }
+        }
+
+        java.util.Map<String, Object> res = new java.util.LinkedHashMap<>();
+        res.put("total_usuarios_bd", totalUsuarios);
+        res.put("con_foto_base64_en_mongodb", conBase64EnMongo);
+        res.put("con_archivo_fisico_en_disco", conArchivoEnDisco);
+        res.put("restaurados_de_mongodb_a_disco", restauradosADisco);
+        res.put("respaldados_de_disco_a_mongodb", respaldadosEnMongoDesdeDisco);
+        res.put("upload_dir_activo", ImageOptimizer.getUploadDir());
+        return ResponseEntity.ok(res);
     }
 
     @GetMapping("/{id:.+}")

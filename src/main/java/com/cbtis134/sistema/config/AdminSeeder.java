@@ -119,6 +119,57 @@ public class AdminSeeder implements ApplicationRunner {
             System.out.println("=== [FOTO SYNC ALUMNOS] Total BD: " + total + " | Con Base64 en Mongo: " + conB64
                     + " | Con archivo en disco: " + enDisco + " | Restaurados Mongo->Disco: " + restauradosDisco
                     + " | Respaldados Disco->Mongo: " + respaldadosMongo + " ===");
+
+            // Sincronización equivalente para personal y docentes (colección usuarios)
+            List<Document> docsUsuarios = mongoTemplate.findAll(Document.class, "usuarios");
+            int totalU = docsUsuarios.size();
+            int conB64U = 0, enDiscoU = 0, restDiscoU = 0, respMongoU = 0;
+            for (Document doc : docsUsuarios) {
+                Object idObj = doc.get("rfc") != null && !String.valueOf(doc.get("rfc")).isBlank() ? doc.get("rfc")
+                        : (doc.get("uid") != null && !String.valueOf(doc.get("uid")).isBlank() ? doc.get("uid") : doc.get("_id"));
+                String idArch = idObj != null ? String.valueOf(idObj).trim() : "";
+                if (idArch.isEmpty()) continue;
+
+                String b64 = null;
+                for (String campo : new String[]{"fotoBase64", "foto_base64", "fotoUrl", "foto_url", "foto", "imagen", "avatar"}) {
+                    Object val = doc.get(campo);
+                    if (val instanceof String s && ImageOptimizer.esBase64Imagen(s)) {
+                        b64 = ImageOptimizer.normalizarDataUri(s);
+                        break;
+                    }
+                }
+                String rutaEsperada = "/uploads/usuarios/" + idArch + ".jpg";
+                boolean existeFisico = ImageOptimizer.existeArchivoEnDisco(rutaEsperada);
+
+                if (b64 != null) {
+                    conB64U++;
+                    if (!existeFisico) {
+                        if (ImageOptimizer.restaurarArchivoEnDisco("usuarios", idArch + ".jpg", b64)) {
+                            restDiscoU++;
+                            existeFisico = true;
+                        }
+                    }
+                    Object actualB64 = doc.get("fotoBase64");
+                    if (!(actualB64 instanceof String sAct) || !ImageOptimizer.esBase64Imagen(sAct)) {
+                        doc.put("fotoBase64", ImageOptimizer.optimizarFotoPerfil(b64));
+                        doc.put("fotoUrl", rutaEsperada);
+                        mongoTemplate.save(doc, "usuarios");
+                    }
+                } else if (existeFisico) {
+                    String rec = ImageOptimizer.leerArchivoDiscoComoBase64(rutaEsperada);
+                    if (rec != null) {
+                        doc.put("fotoBase64", rec);
+                        doc.put("fotoUrl", rutaEsperada);
+                        mongoTemplate.save(doc, "usuarios");
+                        respMongoU++;
+                        conB64U++;
+                    }
+                }
+                if (existeFisico) enDiscoU++;
+            }
+            System.out.println("=== [FOTO SYNC USUARIOS] Total BD: " + totalU + " | Con Base64 en Mongo: " + conB64U
+                    + " | Con archivo en disco: " + enDiscoU + " | Restaurados Mongo->Disco: " + restDiscoU
+                    + " | Respaldados Disco->Mongo: " + respMongoU + " ===");
         } catch (Exception e) {
             System.err.println("=== [FOTO SYNC ALUMNOS] Aviso en sincronización inicial: " + e.getMessage());
         }

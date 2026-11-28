@@ -326,10 +326,16 @@ function renderizarAlumnosGrupo() {
         const mat = al.ncontrol || al.matricula || '';
         const pat = al.apepat || al.primerApellido || '';
         const matApe = al.apemat || al.segundoApellido || '';
+        const fotoMin = obtenerUrlFotoAlumnoAltaResolucion(al);
         return `
             <tr style="cursor: pointer;" onclick="seleccionarAlumnoCredencial('${mat}', this)">
-                <td class="fw-bold text-secondary">${mat}</td>
-                <td class="text-start fw-bold" style="font-size: 0.85rem;">${pat} ${matApe} ${al.nombre}</td>
+                <td class="fw-bold text-secondary font-monospace">${mat}</td>
+                <td class="text-start fw-bold" style="font-size: 0.85rem;">
+                    <div class="d-flex align-items-center">
+                        <img src="${fotoMin}" loading="lazy" decoding="async" class="rounded-circle me-2 border shadow-sm flex-shrink-0" style="width: 32px; height: 32px; object-fit: cover; background: #f8f9fa;" onerror="this.onerror=null; this.src='/img/default_avatar.png';">
+                        <span>${pat} ${matApe} ${al.nombre}</span>
+                    </div>
+                </td>
                 <td><i class="bi bi-check-circle-fill text-success"></i></td>
             </tr>`;
     }).join('');

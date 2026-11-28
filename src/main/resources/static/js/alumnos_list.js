@@ -4,6 +4,9 @@ let prefetchAlumnosPromise = fetch('/api/alumnos?_t=' + Date.now(), { cache: 'no
     .catch(() => []);
 
 let alumnosCache = [];
+let alumnosFiltradosActuales = [];
+let paginaActualAlumnos = 1;
+let registrosPorPaginaAlumnos = 25;
 let especialidadesConfig = [];
 let alumnoSeleccionado = null;
 let timerBusquedaAlumnos = null;
@@ -105,6 +108,31 @@ async function cargarAlumnos(forzar = false) {
     }
 }
 
+function obtenerMiniaturaAlumno(al) {
+    if (!al) return '/img/default_avatar.png';
+    const mat = (al.ncontrol || al.matricula || al.id || '').toString().trim();
+    const raw = al.fotoUrl || al.foto_url || al.foto || (mat ? `/uploads/alumnos/${encodeURIComponent(mat)}.jpg?v=2` : '/img/default_avatar.png');
+    if (raw.startsWith('/uploads/') && !raw.includes('?')) {
+        return `${raw}?v=2`;
+    }
+    return raw;
+}
+
+function cambiarTamanoPaginaAlumnos(nuevoTam) {
+    registrosPorPaginaAlumnos = parseInt(nuevoTam, 10) || 25;
+    paginaActualAlumnos = 1;
+    renderizarPaginaAlumnos();
+}
+window.cambiarTamanoPaginaAlumnos = cambiarTamanoPaginaAlumnos;
+
+function irAPaginaAlumnos(numPagina) {
+    const totalPaginas = Math.max(1, Math.ceil(alumnosFiltradosActuales.length / registrosPorPaginaAlumnos));
+    if (numPagina < 1 || numPagina > totalPaginas) return;
+    paginaActualAlumnos = numPagina;
+    renderizarPaginaAlumnos();
+}
+window.irAPaginaAlumnos = irAPaginaAlumnos;
+
 function filtrarAlumnos() {
     const tbody = document.getElementById('tablaAlumnosBody') || document.getElementById('tablaAlumnos');
     if (!tbody) return;
@@ -116,7 +144,7 @@ function filtrarAlumnos() {
     const filtroGrupo = (document.getElementById('filtroGrupo')?.value || '').toUpperCase().trim();
     const filtroTurno = (document.getElementById('filtroTurno')?.value || '').toLowerCase();
 
-    const filtrados = alumnosCache.filter(al => {
+    alumnosFiltradosActuales = alumnosCache.filter(al => {
         const estatusVal = (al.estatus_escolar || al.estatus || 'Activo');
 
         if (busqueda && !(al._searchStr || '').includes(busqueda)) return false;
@@ -129,16 +157,43 @@ function filtrarAlumnos() {
         return true;
     });
 
-    if (filtrados.length === 0) {
+    paginaActualAlumnos = 1;
+    renderizarPaginaAlumnos();
+}
+
+function renderizarPaginaAlumnos() {
+    const tbody = document.getElementById('tablaAlumnosBody') || document.getElementById('tablaAlumnos');
+    if (!tbody) return;
+
+    const total = alumnosFiltradosActuales.length;
+    const elTotal = document.getElementById('totalAlumnosFiltrados');
+    const elRango = document.getElementById('rangoAlumnosMostrados');
+    const elPaginacion = document.getElementById('contenedorPaginacionAlumnos');
+
+    if (elTotal) elTotal.innerText = total;
+
+    if (total === 0) {
+        if (elRango) elRango.innerText = '0 - 0';
+        if (elPaginacion) elPaginacion.innerHTML = '';
         tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-4">No se encontraron estudiantes con los filtros seleccionados.</td></tr>`;
         return;
     }
 
-    // Renderizado en lote único (O(N)) para eliminar el congelamiento del navegador
-    const rowsHtml = filtrados.map(al => {
+    const totalPaginas = Math.max(1, Math.ceil(total / registrosPorPaginaAlumnos));
+    if (paginaActualAlumnos > totalPaginas) paginaActualAlumnos = totalPaginas;
+
+    const inicio = (paginaActualAlumnos - 1) * registrosPorPaginaAlumnos;
+    const fin = Math.min(inicio + registrosPorPaginaAlumnos, total);
+    const lote = alumnosFiltradosActuales.slice(inicio, fin);
+
+    if (elRango) elRango.innerText = `${inicio + 1} - ${fin}`;
+
+    // Renderizar únicamente la página actual con miniaturas circulares lazy-loaded
+    const rowsHtml = lote.map(al => {
         const mat = al.ncontrol || al.matricula || '';
         const pat = al.apepat || al.primerApellido || '';
         const matApe = al.apemat || al.segundoApellido || '';
+        const nombreCompleto = `${pat} ${matApe} ${al.nombre || ''}`.replace(/\s+/g, ' ').trim();
         const estatus = al.estatus_escolar || al.estatus || 'Activo';
         
         let badgeClass = 'bg-success';
@@ -147,13 +202,17 @@ function filtrarAlumnos() {
 
         const colorSem = getColorSemaforo(al.color_semaforo);
         const docId = al.id || mat;
-        const tieneFoto = !!(al.fotoUrl || al.foto_url || al.foto);
-        const iconFoto = tieneFoto ? '<i class="bi bi-person-circle text-primary me-1" title="Foto Registrada"></i>' : '';
+        const fotoSrc = obtenerMiniaturaAlumno(al);
 
         return `
             <tr>
-                <td class="fw-bold text-guinda">${iconFoto}${mat}</td>
-                <td class="text-start">${pat} ${matApe} ${al.nombre}</td>
+                <td class="fw-bold text-guinda font-monospace">${mat}</td>
+                <td class="text-start">
+                    <div class="d-flex align-items-center">
+                        <img src="${fotoSrc}" loading="lazy" decoding="async" class="rounded-circle me-2 border shadow-sm flex-shrink-0" style="width: 38px; height: 38px; object-fit: cover; background: #f8f9fa;" onerror="this.onerror=null; this.src='/img/default_avatar.png';" alt="${nombreCompleto}">
+                        <span class="fw-bold text-dark">${nombreCompleto}</span>
+                    </div>
+                </td>
                 <td><span class="badge bg-light text-dark border">${al.especialidad || 'N/A'}</span></td>
                 <td>${al.grado || ''}° "${al.grupo || ''}" ${al.turno || ''}</td>
                 <td>
@@ -180,6 +239,60 @@ function filtrarAlumnos() {
     }).join('');
 
     tbody.innerHTML = rowsHtml;
+
+    if (elPaginacion) {
+        elPaginacion.innerHTML = construirControlesPaginacion(paginaActualAlumnos, totalPaginas, 'irAPaginaAlumnos');
+    }
+}
+
+function construirControlesPaginacion(paginaActual, totalPaginas, fnCallbackName) {
+    if (totalPaginas <= 1) return '';
+    let botones = '';
+
+    botones += `
+        <li class="page-item ${paginaActual === 1 ? 'disabled' : ''}">
+            <button class="page-link" type="button" onclick="${fnCallbackName}(${paginaActual - 1})">&laquo; Anterior</button>
+        </li>`;
+
+    const maxBotones = 5;
+    let startPage = Math.max(1, paginaActual - 2);
+    let endPage = Math.min(totalPaginas, startPage + maxBotones - 1);
+    if (endPage - startPage < maxBotones - 1) {
+        startPage = Math.max(1, endPage - maxBotones + 1);
+    }
+
+    if (startPage > 1) {
+        botones += `<li class="page-item"><button class="page-link" type="button" onclick="${fnCallbackName}(1)">1</button></li>`;
+        if (startPage > 2) {
+            botones += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
+        }
+    }
+
+    for (let p = startPage; p <= endPage; p++) {
+        const activeStyle = p === paginaActual ? 'background-color: #7b1b37; border-color: #7b1b37; color: #fff;' : 'color: #7b1b37;';
+        botones += `
+            <li class="page-item ${p === paginaActual ? 'active' : ''}">
+                <button class="page-link fw-bold" type="button" style="${activeStyle}" onclick="${fnCallbackName}(${p})">${p}</button>
+            </li>`;
+    }
+
+    if (endPage < totalPaginas) {
+        if (endPage < totalPaginas - 1) {
+            botones += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
+        }
+        botones += `<li class="page-item"><button class="page-link" type="button" onclick="${fnCallbackName}(${totalPaginas})">${totalPaginas}</button></li>`;
+    }
+
+    botones += `
+        <li class="page-item ${paginaActual === totalPaginas ? 'disabled' : ''}">
+            <button class="page-link" type="button" onclick="${fnCallbackName}(${paginaActual + 1})">Siguiente &raquo;</button>
+        </li>`;
+
+    return `
+        <div class="small text-muted">Página <strong>${paginaActual}</strong> de <strong>${totalPaginas}</strong></div>
+        <nav aria-label="Paginación">
+            <ul class="pagination pagination-sm mb-0">${botones}</ul>
+        </nav>`;
 }
 
 async function verExpedienteQuick(matricula) {

@@ -108,30 +108,18 @@ public class UploadFallbackController {
         // 3. Si no existe en disco, reconstruir o servir fallback según categoría
         String idKey = cleanNombre.replaceAll("\\.[^.]+$", "").trim();
 
-        if ("usuarios".equals(safeCat) && usuarioRepository != null) {
-            Optional<Usuario> optUser = usuarioRepository.findByRfc(idKey.toUpperCase())
-                    .or(() -> usuarioRepository.findById(idKey))
-                    .or(() -> usuarioRepository.findByUid(idKey));
-
-            if (optUser.isPresent()) {
-                Usuario u = optUser.get();
-                String base64 = null;
-                if (u.getFotoBase64() != null && ImageOptimizer.esBase64Imagen(u.getFotoBase64())) {
-                    base64 = ImageOptimizer.normalizarDataUri(u.getFotoBase64());
-                } else if (u.getFotoUrl() != null && ImageOptimizer.esBase64Imagen(u.getFotoUrl())) {
-                    base64 = ImageOptimizer.normalizarDataUri(u.getFotoUrl());
-                }
-
-                if (base64 != null) {
-                    // Reconstruir en disco para futuras peticiones estáticas
-                    ImageOptimizer.restaurarArchivoEnDisco("usuarios", cleanNombre, base64);
-                    byte[] bytesImg = ImageOptimizer.decodificarBase64Seguro(base64);
-                    if (bytesImg != null && bytesImg.length > 0) {
-                        return ResponseEntity.ok()
-                                .contentType(MediaType.IMAGE_JPEG)
-                                .header(HttpHeaders.CACHE_CONTROL, "no-cache, must-revalidate")
-                                .body(bytesImg);
-                    }
+        if ("usuarios".equals(safeCat)) {
+            String base64 = buscarBase64UsuarioEnMongo(idKey);
+            if (base64 != null && ImageOptimizer.esBase64Imagen(base64)) {
+                String normB64 = ImageOptimizer.normalizarDataUri(base64);
+                ImageOptimizer.restaurarArchivoEnDisco("usuarios", cleanNombre, normB64);
+                byte[] bytesImg = ImageOptimizer.decodificarBase64Seguro(normB64);
+                if (bytesImg != null && bytesImg.length > 0) {
+                    MediaType mt = normB64.startsWith("data:image/png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG;
+                    return ResponseEntity.ok()
+                            .contentType(mt)
+                            .header(HttpHeaders.CACHE_CONTROL, "no-cache, must-revalidate")
+                            .body(bytesImg);
                 }
             }
             return servirDefaultAvatar();
@@ -193,6 +181,53 @@ public class UploadFallbackController {
             }
         } catch (Exception ignored) {}
         return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+    }
+
+    /**
+     * Busca exhaustivamente la fotografía en Base64 de un administrativo/docente en MongoDB,
+     * soportando búsqueda por RFC, UID, ID o correo y cualquier campo de imagen.
+     */
+    private String buscarBase64UsuarioEnMongo(String idKey) {
+        if (idKey == null || idKey.isBlank()) return null;
+
+        if (mongoTemplate != null) {
+            try {
+                String upper = idKey.trim().toUpperCase();
+                List<org.springframework.data.mongodb.core.query.Criteria> crits = new ArrayList<>();
+                crits.add(org.springframework.data.mongodb.core.query.Criteria.where("rfc").is(upper));
+                crits.add(org.springframework.data.mongodb.core.query.Criteria.where("rfc").is(idKey.trim()));
+                crits.add(org.springframework.data.mongodb.core.query.Criteria.where("_id").is(idKey.trim()));
+                crits.add(org.springframework.data.mongodb.core.query.Criteria.where("uid").is(idKey.trim()));
+                crits.add(org.springframework.data.mongodb.core.query.Criteria.where("correo").is(idKey.trim().toLowerCase()));
+
+                org.springframework.data.mongodb.core.query.Query q = new org.springframework.data.mongodb.core.query.Query(
+                        new org.springframework.data.mongodb.core.query.Criteria().orOperator(crits.toArray(new org.springframework.data.mongodb.core.query.Criteria[0]))
+                );
+                List<org.bson.Document> docs = mongoTemplate.find(q, org.bson.Document.class, "usuarios");
+                for (org.bson.Document doc : docs) {
+                    String b64 = extraerBase64DeDocumento(doc);
+                    if (b64 != null) return b64;
+                }
+            } catch (Exception ignored) {}
+        }
+
+        if (usuarioRepository != null) {
+            try {
+                Optional<Usuario> optUser = usuarioRepository.findByRfc(idKey.toUpperCase())
+                        .or(() -> usuarioRepository.findById(idKey))
+                        .or(() -> usuarioRepository.findByUid(idKey));
+                if (optUser.isPresent()) {
+                    Usuario u = optUser.get();
+                    if (u.getFotoBase64() != null && ImageOptimizer.esBase64Imagen(u.getFotoBase64())) {
+                        return ImageOptimizer.normalizarDataUri(u.getFotoBase64());
+                    }
+                    if (u.getFotoUrl() != null && ImageOptimizer.esBase64Imagen(u.getFotoUrl())) {
+                        return ImageOptimizer.normalizarDataUri(u.getFotoUrl());
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+        return null;
     }
 
     /**

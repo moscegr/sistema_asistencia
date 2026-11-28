@@ -8,6 +8,9 @@ let prefetchUsuariosPromise = fetch('/api/usuarios?_t=' + Date.now(), { cache: '
     .catch(() => []);
 
 let usuariosCache = [];
+let usuariosFiltradosActuales = [];
+let paginaActualUsuarios = 1;
+let registrosPorPaginaUsuarios = 25;
 let editUserUID = null;
 let fotoBase64Temporal = null;
 let descriptorFacialTemporal = null;
@@ -134,6 +137,31 @@ function filtrarTablaUsuarios() {
     timerBusquedaUsuarios = setTimeout(renderizarTablaUsuarios, 65);
 }
 
+function obtenerMiniaturaPersonal(user) {
+    if (!user) return '/img/default_avatar.png';
+    const idKey = (user.rfc || user.uid || user.id || '').toString().trim();
+    const raw = user.fotoUrl || (idKey ? `/uploads/usuarios/${encodeURIComponent(idKey)}.jpg?v=2` : '/img/default_avatar.png');
+    if (raw.startsWith('/uploads/') && !raw.includes('?')) {
+        return `${raw}?v=2`;
+    }
+    return raw;
+}
+
+function cambiarTamanoPaginaUsuarios(nuevoTam) {
+    registrosPorPaginaUsuarios = parseInt(nuevoTam, 10) || 25;
+    paginaActualUsuarios = 1;
+    renderizarPaginaUsuarios();
+}
+window.cambiarTamanoPaginaUsuarios = cambiarTamanoPaginaUsuarios;
+
+function irAPaginaUsuarios(numPagina) {
+    const totalPaginas = Math.max(1, Math.ceil(usuariosFiltradosActuales.length / registrosPorPaginaUsuarios));
+    if (numPagina < 1 || numPagina > totalPaginas) return;
+    paginaActualUsuarios = numPagina;
+    renderizarPaginaUsuarios();
+}
+window.irAPaginaUsuarios = irAPaginaUsuarios;
+
 function renderizarTablaUsuarios() {
     const tbody = document.getElementById('tablaUsuariosBody');
     const contador = document.getElementById('contadorUsuarios');
@@ -141,7 +169,7 @@ function renderizarTablaUsuarios() {
 
     const texto = (document.getElementById('filtroTexto')?.value || "").trim().toLowerCase();
 
-    const filtrados = usuariosCache.filter(u => {
+    usuariosFiltradosActuales = usuariosCache.filter(u => {
         const rol = u._rolUpper || (u.rol || "").toUpperCase();
         
         // Filtro por Rol
@@ -157,7 +185,21 @@ function renderizarTablaUsuarios() {
         return true;
     });
 
-    if (contador) contador.innerText = filtrados.length;
+    if (contador) contador.innerText = usuariosFiltradosActuales.length;
+    paginaActualUsuarios = 1;
+    renderizarPaginaUsuarios();
+}
+
+function renderizarPaginaUsuarios() {
+    const tbody = document.getElementById('tablaUsuariosBody');
+    if (!tbody) return;
+
+    const total = usuariosFiltradosActuales.length;
+    const elTotal = document.getElementById('totalUsuariosFiltrados');
+    const elRango = document.getElementById('rangoUsuariosMostrados');
+    const elPaginacion = document.getElementById('contenedorPaginacionUsuarios');
+
+    if (elTotal) elTotal.innerText = total;
 
     const coloresRoles = {
         'DOCENTE': 'badge-docente',
@@ -168,18 +210,29 @@ function renderizarTablaUsuarios() {
         'GUARDIA': 'bg-secondary text-white'
     };
 
-    if (filtrados.length === 0) {
+    if (total === 0) {
+        if (elRango) elRango.innerText = '0 - 0';
+        if (elPaginacion) elPaginacion.innerHTML = '';
         tbody.innerHTML = `<tr><td colspan="7" class="py-4 text-muted small"><i class="bi bi-inbox me-1"></i>No se encontraron registros de personal o docentes.</td></tr>`;
         return;
     }
 
-    // Construcción en un solo lote (O(N)) para evitar re-parseo DOM e imágenes base64 en cada fila
-    const rowsHtml = filtrados.map((user) => {
+    const totalPaginas = Math.max(1, Math.ceil(total / registrosPorPaginaUsuarios));
+    if (paginaActualUsuarios > totalPaginas) paginaActualUsuarios = totalPaginas;
+
+    const inicio = (paginaActualUsuarios - 1) * registrosPorPaginaUsuarios;
+    const fin = Math.min(inicio + registrosPorPaginaUsuarios, total);
+    const lote = usuariosFiltradosActuales.slice(inicio, fin);
+
+    if (elRango) elRango.innerText = `${inicio + 1} - ${fin}`;
+
+    // Construcción en un solo lote de la página actual con miniaturas circulares lazy-loaded
+    const rowsHtml = lote.map((user) => {
         const idDoc = user.id || user.uid || user.correo;
         const rolKey = user._rolUpper || (user.rol || "").toUpperCase();
         const badgeClass = coloresRoles[rolKey] || 'bg-dark text-white';
         const estatusClass = user.estatus === 'Activo' ? 'text-success' : 'text-danger';
-        const foto = user.fotoUrl || '/img/default_avatar.png';
+        const foto = obtenerMiniaturaPersonal(user);
         const rfc = user.rfc || '<span class="text-muted fst-italic">Sin RFC</span>';
         const turno = user.turno || 'Matutino';
         const presenciaBadge = user.estado === 'DENTRO' 
@@ -190,7 +243,7 @@ function renderizarTablaUsuarios() {
             <tr>
                 <td class="ps-3 text-start">
                     <div class="d-flex align-items-center">
-                        <img src="${foto}" loading="lazy" decoding="async" class="rounded-circle me-2 border flex-shrink-0" style="width: 38px; height: 38px; object-fit: cover;" onerror="this.src='/img/default_avatar.png'">
+                        <img src="${foto}" loading="lazy" decoding="async" class="rounded-circle me-2 border shadow-sm flex-shrink-0" style="width: 38px; height: 38px; object-fit: cover; background: #f8f9fa;" onerror="this.onerror=null; this.src='/img/default_avatar.png';">
                         <div class="text-truncate" style="max-width: 240px;">
                             <span class="d-block fw-bold text-dark text-truncate" title="${user.nombre}">${user.nombre}</span>
                             <small class="text-muted d-block text-truncate" title="${user.correo || idDoc}">${user.correo || idDoc}</small>
@@ -234,6 +287,60 @@ function renderizarTablaUsuarios() {
     }).join('');
 
     tbody.innerHTML = rowsHtml;
+
+    if (elPaginacion) {
+        elPaginacion.innerHTML = construirControlesPaginacionUsuarios(paginaActualUsuarios, totalPaginas);
+    }
+}
+
+function construirControlesPaginacionUsuarios(paginaActual, totalPaginas) {
+    if (totalPaginas <= 1) return '';
+    let botones = '';
+
+    botones += `
+        <li class="page-item ${paginaActual === 1 ? 'disabled' : ''}">
+            <button class="page-link" type="button" onclick="irAPaginaUsuarios(${paginaActual - 1})">&laquo; Anterior</button>
+        </li>`;
+
+    const maxBotones = 5;
+    let startPage = Math.max(1, paginaActual - 2);
+    let endPage = Math.min(totalPaginas, startPage + maxBotones - 1);
+    if (endPage - startPage < maxBotones - 1) {
+        startPage = Math.max(1, endPage - maxBotones + 1);
+    }
+
+    if (startPage > 1) {
+        botones += `<li class="page-item"><button class="page-link" type="button" onclick="irAPaginaUsuarios(1)">1</button></li>`;
+        if (startPage > 2) {
+            botones += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
+        }
+    }
+
+    for (let p = startPage; p <= endPage; p++) {
+        const activeStyle = p === paginaActual ? 'background-color: #7b1b37; border-color: #7b1b37; color: #fff;' : 'color: #7b1b37;';
+        botones += `
+            <li class="page-item ${p === paginaActual ? 'active' : ''}">
+                <button class="page-link fw-bold" type="button" style="${activeStyle}" onclick="irAPaginaUsuarios(${p})">${p}</button>
+            </li>`;
+    }
+
+    if (endPage < totalPaginas) {
+        if (endPage < totalPaginas - 1) {
+            botones += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
+        }
+        botones += `<li class="page-item"><button class="page-link" type="button" onclick="irAPaginaUsuarios(${totalPaginas})">${totalPaginas}</button></li>`;
+    }
+
+    botones += `
+        <li class="page-item ${paginaActual === totalPaginas ? 'disabled' : ''}">
+            <button class="page-link" type="button" onclick="irAPaginaUsuarios(${paginaActual + 1})">Siguiente &raquo;</button>
+        </li>`;
+
+    return `
+        <div class="small text-muted">Página <strong>${paginaActual}</strong> de <strong>${totalPaginas}</strong></div>
+        <nav aria-label="Paginación Personal">
+            <ul class="pagination pagination-sm mb-0">${botones}</ul>
+        </nav>`;
 }
 
 // 2. Control de visibilidad de contraseña según el Rol
@@ -645,7 +752,7 @@ async function prepararEdicion(id) {
 
         fotoBase64Temporal = u.fotoUrl || null;
         descriptorFacialTemporal = u.descriptor_facial || null;
-        document.getElementById('prevFotoUsuario').src = u.fotoUrl || '/img/default_avatar.png';
+        document.getElementById('prevFotoUsuario').src = obtenerMiniaturaPersonal(u);
 
         const btnQuitar = document.getElementById('btnQuitarFotoPersonal');
         if (btnQuitar) {
@@ -1414,7 +1521,7 @@ async function abrirModalGafeteCredencialPersonal(id) {
     // Renderizar Credencial PVC Frente y Reverso
     const recuadroFoto = document.getElementById('persPvcFoto');
     if (recuadroFoto) {
-        const fotoReal = user.fotoUrl || '/img/default_avatar.png';
+        const fotoReal = obtenerUrlFotoPersonalAltaResolucion(user);
         recuadroFoto.style.backgroundImage = `url('${fotoReal}')`;
         recuadroFoto.style.backgroundPosition = 'center';
         recuadroFoto.style.backgroundRepeat = 'no-repeat';
@@ -1829,9 +1936,10 @@ async function descargarGafetePersonalPDF() {
 function obtenerUrlFotoPersonalAltaResolucion(user) {
     if (!user) return '/img/default_avatar.png';
     const rfc = (user.rfc || user.curp || user.uid || user.id || '').toString().trim();
-    if (user.fotoUrl && user.fotoUrl.startsWith('/uploads/')) return user.fotoUrl;
+    const asegurarVersionUrl = (u) => (u.includes('?') ? u : `${u}?v=2`);
+    if (user.fotoUrl && user.fotoUrl.startsWith('/uploads/')) return asegurarVersionUrl(user.fotoUrl);
     if (rfc) {
-        return `/uploads/usuarios/${encodeURIComponent(rfc)}.jpg`;
+        return `/uploads/usuarios/${encodeURIComponent(rfc)}.jpg?v=2`;
     }
     if (user.fotoUrl && !user.fotoUrl.startsWith('data:')) return user.fotoUrl;
     return user.fotoUrl || '/img/default_avatar.png';
