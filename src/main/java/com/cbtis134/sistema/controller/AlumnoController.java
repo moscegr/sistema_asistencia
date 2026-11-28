@@ -38,15 +38,26 @@ public class AlumnoController {
 
     private void sanitizarFotoUrlParaUploads(Alumno a) {
         if (a == null) return;
+        migrarFotoAlumnoSiBase64(a);
+
         String mat = a.getNcontrol() != null && !a.getNcontrol().isBlank() ? a.getNcontrol().trim()
                 : (a.getMatricula() != null && !a.getMatricula().isBlank() ? a.getMatricula().trim() : (a.getId() != null ? a.getId().trim() : null));
 
         if (mat != null && !mat.isEmpty()) {
-            // Asegurar que la URL pública apunte al archivo físico en uploads
-            if (a.getFotoUrl() == null || a.getFotoUrl().isBlank() || ImageOptimizer.esBase64Imagen(a.getFotoUrl())) {
-                a.setFotoUrl("/uploads/alumnos/" + mat + ".jpg");
+            String rutaEsperada = "/uploads/alumnos/" + mat + ".jpg";
+            boolean tieneRespaldoBd = a.getFotoBase64() != null && ImageOptimizer.esBase64Imagen(a.getFotoBase64());
+            boolean tieneBase64Url = a.getFotoUrl() != null && ImageOptimizer.esBase64Imagen(a.getFotoUrl());
+            boolean existeEnDisco = ImageOptimizer.existeArchivoEnDisco(a.getFotoUrl()) || ImageOptimizer.existeArchivoEnDisco(rutaEsperada);
+
+            if (tieneRespaldoBd || tieneBase64Url || existeEnDisco) {
+                if (a.getFotoUrl() == null || a.getFotoUrl().isBlank() || tieneBase64Url) {
+                    a.setFotoUrl(rutaEsperada);
+                }
+            } else {
+                // Si no tiene foto ni en MongoDB ni en disco, limpiar URL huérfana para no mostrar ícono falso de foto
+                a.setFotoUrl(null);
             }
-            // Evitar inflar la respuesta JSON con cadenas pesadas Base64
+            // Evitar inflar la respuesta JSON de listado con cadenas pesadas Base64
             a.setFotoBase64(null);
         }
     }
@@ -83,23 +94,42 @@ public class AlumnoController {
 
     private void migrarFotoAlumnoSiBase64(Alumno a) {
         if (a == null) return;
+        String idArchivo = a.getNcontrol() != null && !a.getNcontrol().isBlank() ? a.getNcontrol().trim()
+                : (a.getMatricula() != null && !a.getMatricula().isBlank() ? a.getMatricula().trim() : a.getId());
+
+        String respaldoB64 = a.obtenerRespaldoBase64();
         if (ImageOptimizer.esBase64Imagen(a.getFotoUrl())) {
-            String idArchivo = a.getNcontrol() != null && !a.getNcontrol().isBlank() ? a.getNcontrol()
-                    : (a.getMatricula() != null && !a.getMatricula().isBlank() ? a.getMatricula() : a.getId());
             String base64Opt = ImageOptimizer.optimizarFotoPerfil(a.getFotoUrl());
             a.setFotoBase64(base64Opt);
             String nuevaUrl = ImageOptimizer.guardarFotoPerfilEnDisco(base64Opt, "alumnos", idArchivo);
-            if (!nuevaUrl.equals(a.getFotoUrl())) {
-                a.setFotoUrl(nuevaUrl);
-                try {
-                    alumnoRepository.save(a);
-                } catch (Exception ignored) {}
+            a.setFotoUrl(nuevaUrl);
+            try {
+                alumnoRepository.save(a);
+            } catch (Exception ignored) {}
+        } else if (respaldoB64 != null && ImageOptimizer.esBase64Imagen(respaldoB64)) {
+            if (a.getFotoBase64() == null) {
+                a.setFotoBase64(ImageOptimizer.optimizarFotoPerfil(respaldoB64));
             }
-        } else if (a.getFotoBase64() != null && ImageOptimizer.esBase64Imagen(a.getFotoBase64())) {
-            String idArchivo = a.getNcontrol() != null && !a.getNcontrol().isBlank() ? a.getNcontrol()
-                    : (a.getMatricula() != null && !a.getMatricula().isBlank() ? a.getMatricula() : a.getId());
-            if (!ImageOptimizer.existeArchivoEnDisco(a.getFotoUrl())) {
+            String rutaEsperada = "/uploads/alumnos/" + idArchivo + ".jpg";
+            if (!ImageOptimizer.existeArchivoEnDisco(a.getFotoUrl()) && !ImageOptimizer.existeArchivoEnDisco(rutaEsperada)) {
                 ImageOptimizer.restaurarArchivoEnDisco("alumnos", idArchivo + ".jpg", a.getFotoBase64());
+            }
+            if (a.getFotoUrl() == null || a.getFotoUrl().isBlank()) {
+                a.setFotoUrl(rutaEsperada);
+            }
+        } else if (a.getFotoUrl() != null && a.getFotoUrl().startsWith("/uploads/")) {
+            // Si existe el archivo en disco pero fotoBase64 estaba nulo en MongoDB, respaldarlo automáticamente
+            if (ImageOptimizer.existeArchivoEnDisco(a.getFotoUrl())) {
+                String recuperado = ImageOptimizer.leerArchivoDiscoComoBase64(a.getFotoUrl());
+                if (recuperado != null) {
+                    a.setFotoBase64(recuperado);
+                    try {
+                        alumnoRepository.save(a);
+                    } catch (Exception ignored) {}
+                }
+            } else {
+                // No existe ni en MongoDB (fotoBase64) ni en disco
+                a.setFotoUrl(null);
             }
         }
     }
@@ -174,17 +204,112 @@ public class AlumnoController {
         a.setQr_texto(qrLimpiado);
     }
 
-    @PostMapping
-    public Alumno guardar(@RequestBody Alumno alumno) {
-        sanitizarAlumno(alumno);
-        if (alumno.getId() == null) {
-            String searchKey = alumno.getNcontrol() != null ? alumno.getNcontrol() : alumno.getMatricula();
-            if (searchKey != null) {
-                alumnoRepository.findFirstByNcontrolOrMatricula(searchKey, searchKey)
-                        .ifPresent(existente -> alumno.setId(existente.getId()));
+    /**
+     * Preserva el respaldo fotoBase64, descriptor facial y padecimientos almacenados en MongoDB
+     * cuando se actualiza un alumno existente desde Punto de Control (escaneo.js), Monitoreo de Salud
+     * o Edición de Alumno sin haber reemplazado ni eliminado la fotografía.
+     */
+    private void preservarMultimediaExistente(Alumno nuevo, Alumno existente) {
+        if (nuevo == null || existente == null) return;
+        nuevo.setId(existente.getId());
+
+        String fotoIncoming = nuevo.getFotoUrl();
+        boolean esNuevaBase64 = fotoIncoming != null && ImageOptimizer.esBase64Imagen(fotoIncoming);
+        boolean eliminarExplicito = "__DELETE__".equals(fotoIncoming);
+
+        if (eliminarExplicito) {
+            ImageOptimizer.eliminarArchivoDisco(existente.getFotoUrl());
+            nuevo.setFotoUrl(null);
+            nuevo.setFotoBase64(null);
+            nuevo.setDescriptor_facial(null);
+            return;
+        }
+
+        if (!esNuevaBase64) {
+            // Si la petición trae una URL /uploads/... (o nula sin intención de borrar) pero no trae fotoBase64
+            if (nuevo.getFotoBase64() == null || !ImageOptimizer.esBase64Imagen(nuevo.getFotoBase64())) {
+                String respaldoExistente = existente.obtenerRespaldoBase64();
+                if (respaldoExistente != null && ImageOptimizer.esBase64Imagen(respaldoExistente)) {
+                    nuevo.setFotoBase64(ImageOptimizer.optimizarFotoPerfil(respaldoExistente));
+                } else {
+                    String urlDisco = (fotoIncoming != null && fotoIncoming.startsWith("/uploads/")) ? fotoIncoming : existente.getFotoUrl();
+                    String b64Disco = ImageOptimizer.leerArchivoDiscoComoBase64(urlDisco);
+                    if (b64Disco != null) {
+                        nuevo.setFotoBase64(b64Disco);
+                    }
+                }
+            }
+            if ((fotoIncoming == null || fotoIncoming.isBlank()) && existente.getFotoUrl() != null && nuevo.getFotoBase64() != null) {
+                nuevo.setFotoUrl(existente.getFotoUrl());
             }
         }
+
+        if ((nuevo.getDescriptor_facial() == null || nuevo.getDescriptor_facial().isEmpty())
+                && existente.getDescriptor_facial() != null && !existente.getDescriptor_facial().isEmpty()) {
+            nuevo.setDescriptor_facial(existente.getDescriptor_facial());
+        }
+
+        if (nuevo.getPadecimientos_registrados() == null && existente.getPadecimientos_registrados() != null) {
+            nuevo.setPadecimientos_registrados(existente.getPadecimientos_registrados());
+        }
+    }
+
+    @PostMapping
+    public Alumno guardar(@RequestBody Alumno alumno) {
+        Alumno existente = null;
+        if (alumno.getId() != null && !alumno.getId().isBlank()) {
+            existente = alumnoRepository.findById(alumno.getId()).orElse(null);
+        }
+        if (existente == null) {
+            String searchKey = alumno.getNcontrol() != null ? alumno.getNcontrol() : alumno.getMatricula();
+            if (searchKey != null && !searchKey.isBlank()) {
+                String cleanKey = sanitizarAlfanumerico(searchKey);
+                existente = alumnoRepository.findFirstByNcontrolOrMatricula(cleanKey, cleanKey).orElse(null);
+            }
+        }
+        if (existente != null) {
+            preservarMultimediaExistente(alumno, existente);
+        }
+        sanitizarAlumno(alumno);
         return alumnoRepository.save(alumno);
+    }
+
+    @PatchMapping("/{matricula}/estado")
+    public ResponseEntity<?> actualizarEstadoAsistencia(@PathVariable String matricula, @RequestBody java.util.Map<String, String> body) {
+        String cleanKey = sanitizarAlfanumerico(matricula);
+        return alumnoRepository.findFirstByNcontrolOrMatricula(cleanKey, cleanKey)
+                .map(alumno -> {
+                    String nuevoEstado = body != null ? body.get("estado") : null;
+                    if (nuevoEstado != null && !nuevoEstado.isBlank()) {
+                        alumno.setEstado(sanitizarTexto(nuevoEstado));
+                    }
+                    String fechaUltima = body != null ? body.get("fecha_ultima_asistencia") : null;
+                    if (fechaUltima != null && !fechaUltima.isBlank()) {
+                        alumno.setFecha_ultima_asistencia(fechaUltima.trim());
+                    }
+                    alumnoRepository.save(alumno);
+                    return ResponseEntity.ok(java.util.Map.of("status", "ok", "matricula", cleanKey, "estado", alumno.getEstado()));
+                })
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @DeleteMapping("/{id}/foto")
+    public ResponseEntity<?> eliminarFotoAlumno(@PathVariable String id) {
+        String cleanKey = id != null ? id.trim() : "";
+        return alumnoRepository.findById(cleanKey)
+                .or(() -> alumnoRepository.findFirstByNcontrolOrMatricula(cleanKey, cleanKey))
+                .map(alumno -> {
+                    ImageOptimizer.eliminarArchivoDisco(alumno.getFotoUrl());
+                    alumno.setFotoUrl(null);
+                    alumno.setFotoBase64(null);
+                    alumno.setDescriptor_facial(null);
+                    alumnoRepository.save(alumno);
+                    return ResponseEntity.ok(java.util.Map.of(
+                            "status", "ok",
+                            "mensaje", "Fotografía del alumno eliminada correctamente."
+                    ));
+                })
+                .orElse(ResponseEntity.notFound().build());
     }
 
     @PostMapping("/bulk")
@@ -215,9 +340,10 @@ public class AlumnoController {
 
     @PutMapping("/{id}")
     public ResponseEntity<Alumno> actualizar(@PathVariable String id, @RequestBody Alumno alumnoActualizado) {
-        sanitizarAlumno(alumnoActualizado);
         return alumnoRepository.findById(id)
-                .map(alumno -> {
+                .map(existente -> {
+                    preservarMultimediaExistente(alumnoActualizado, existente);
+                    sanitizarAlumno(alumnoActualizado);
                     alumnoActualizado.setId(id);
                     return ResponseEntity.ok(alumnoRepository.save(alumnoActualizado));
                 })

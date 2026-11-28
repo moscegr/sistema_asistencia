@@ -675,10 +675,10 @@ async function onScanSuccess(decodedText, parametroExtra = false) {
             al.estado = "DENTRO";
             actualizarRegistroLocalHoy(nuevoReg);
 
-            fetch('/api/alumnos', {
-                method: 'POST',
+            fetch(`/api/alumnos/${encodeURIComponent(matKey)}/estado`, {
+                method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(al)
+                body: JSON.stringify({ estado: "DENTRO", fecha_ultima_asistencia: hoy })
             }).catch(e => console.error("Error actualizando estado alumno:", e));
             
             mostrarResultado(al, "ENTRADA");
@@ -755,10 +755,10 @@ async function validarSalida(al, regExistente, salidaGeneralActiva, hoy) {
         al.estado = "FUERA";
         actualizarRegistroLocalHoy(regSalida);
 
-        fetch('/api/alumnos', {
-            method: 'POST',
+        fetch(`/api/alumnos/${encodeURIComponent(mat)}/estado`, {
+            method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(al)
+            body: JSON.stringify({ estado: "FUERA", fecha_ultima_asistencia: hoy })
         }).catch(e => console.error("Error actualizando estado alumno:", e));
 
         mostrarResultado(al, "SALIDA");
@@ -850,10 +850,10 @@ async function registrarSalidaConReporteIncidencia(al, regExistente, hoy, horaSa
         al.estado = "FUERA";
         actualizarRegistroLocalHoy(regSalida);
 
-        fetch('/api/alumnos', {
-            method: 'POST',
+        fetch(`/api/alumnos/${encodeURIComponent(mat)}/estado`, {
+            method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(al)
+            body: JSON.stringify({ estado: "FUERA", fecha_ultima_asistencia: hoy })
         }).catch(e => console.error("Error actualizando alumno:", e));
 
         // 3. Crear el documento oficial de Incidencia

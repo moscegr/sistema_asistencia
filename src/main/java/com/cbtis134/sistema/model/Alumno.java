@@ -164,6 +164,14 @@ public class Alumno {
     public String getFotoBase64() { return fotoBase64; }
     public void setFotoBase64(String fotoBase64) { this.fotoBase64 = fotoBase64; }
 
+    public String obtenerRespaldoBase64() {
+        if (fotoBase64 != null && fotoBase64.startsWith("data:image/")) return fotoBase64;
+        if (fotoUrl != null && fotoUrl.startsWith("data:image/")) return fotoUrl;
+        if (foto_url != null && foto_url.startsWith("data:image/")) return foto_url;
+        if (foto != null && foto.startsWith("data:image/")) return foto;
+        return null;
+    }
+
     public String getRegistradoPor() { return registradoPor; }
     public void setRegistradoPor(String registradoPor) { this.registradoPor = registradoPor; }
 

@@ -144,14 +144,9 @@ public class UploadFallbackController {
 
             if (optAlumno.isPresent()) {
                 Alumno a = optAlumno.get();
-                String base64 = null;
-                if (a.getFotoBase64() != null && ImageOptimizer.esBase64Imagen(a.getFotoBase64())) {
-                    base64 = a.getFotoBase64();
-                } else if (a.getFotoUrl() != null && ImageOptimizer.esBase64Imagen(a.getFotoUrl())) {
-                    base64 = a.getFotoUrl();
-                }
+                String base64 = a.obtenerRespaldoBase64();
 
-                if (base64 != null) {
+                if (base64 != null && ImageOptimizer.esBase64Imagen(base64)) {
                     ImageOptimizer.restaurarArchivoEnDisco("alumnos", cleanNombre, base64);
                     byte[] bytesImg = ImageOptimizer.decodificarBase64Seguro(base64);
                     if (bytesImg != null && bytesImg.length > 0) {

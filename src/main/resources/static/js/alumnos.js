@@ -345,8 +345,8 @@ function mostrarFotoPreview(srcFoto) {
 }
 
 function eliminarFotoEstudiante() {
-    fotoPerfilGlobal = null;
-    descriptorFacialGlobal = null;
+    fotoPerfilGlobal = "__DELETE__";
+    descriptorFacialGlobal = [];
 
     const imgPrev = document.getElementById('imgFotoPerfilPreview');
     const inputArchivo = document.getElementById('inputFotoArchivo');
@@ -359,7 +359,7 @@ function eliminarFotoEstudiante() {
     Swal.fire({
         icon: 'info',
         title: 'Fotografía removida',
-        text: 'Se ha restablecido la imagen por defecto.',
+        text: 'Se eliminará la fotografía al guardar los cambios.',
         timer: 1500,
         showConfirmButton: false
     });

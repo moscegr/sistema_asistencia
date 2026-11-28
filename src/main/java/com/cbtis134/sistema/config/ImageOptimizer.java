@@ -216,6 +216,39 @@ public class ImageOptimizer {
     }
 
     /**
+     * Si el archivo físico existe en disco (/uploads/...) pero el registro en MongoDB perdió su respaldo
+     * Base64, lee el archivo físico y devuelve su cadena Data URI optimizada para respaldarlo en BD.
+     */
+    public static String leerArchivoDiscoComoBase64(String fotoUrl) {
+        if (fotoUrl == null || !fotoUrl.startsWith("/uploads/")) {
+            return null;
+        }
+        try {
+            String cleanPath = fotoUrl;
+            int qIdx = cleanPath.indexOf('?');
+            if (qIdx >= 0) {
+                cleanPath = cleanPath.substring(0, qIdx);
+            }
+            String relPath = cleanPath.substring("/uploads/".length());
+            if (relPath.isBlank() || relPath.contains("..")) {
+                return null;
+            }
+            File baseDir = new File(getUploadDir()).getCanonicalFile();
+            File target = new File(baseDir, relPath).getCanonicalFile();
+            if (!target.exists() || !target.isFile() || target.length() == 0) {
+                return null;
+            }
+            byte[] bytes = java.nio.file.Files.readAllBytes(target.toPath());
+            if (bytes.length == 0) return null;
+            String mime = cleanPath.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
+            String dataUri = "data:" + mime + ";base64," + Base64.getEncoder().encodeToString(bytes);
+            return optimizarFotoPerfil(dataUri);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
      * Decodifica con máxima tolerancia cualquier cadena Base64 o Data URI,
      * ignorando espacios en blanco, saltos de línea \r\n y aplicando MimeDecoder como contingencia.
      */
@@ -430,13 +463,13 @@ public class ImageOptimizer {
     }
 
     /**
-     * Optimiza una foto de perfil en memoria (fallback Base64) a máximo 320x320 en JPEG.
+     * Optimiza una foto de perfil en memoria (respaldo Base64 en MongoDB) a máximo 600x600 en JPEG de alta nitidez.
      */
     public static String optimizarFotoPerfil(String dataUri) {
         if (!requiereOptimizacion(dataUri)) {
             return dataUri;
         }
-        return redimensionarBase64(dataUri, 320, false, 0.82f);
+        return redimensionarBase64(dataUri, 600, false, 0.88f);
     }
 
     /**

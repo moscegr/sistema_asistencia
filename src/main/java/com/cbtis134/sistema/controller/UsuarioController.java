@@ -68,9 +68,19 @@ public class UsuarioController {
             if (u.getNombre() != null) {
                 u.setNombre(u.getNombre().toUpperCase());
             }
+            migrarFotoUsuarioSiBase64(u);
             String idArchivo = obtenerIdentificadorArchivoUsuario(u);
-            if (u.getFotoUrl() == null || u.getFotoUrl().isBlank() || ImageOptimizer.esBase64Imagen(u.getFotoUrl())) {
-                u.setFotoUrl("/uploads/usuarios/" + idArchivo + ".jpg");
+            String rutaEsperada = "/uploads/usuarios/" + idArchivo + ".jpg";
+            boolean tieneRespaldoBd = u.getFotoBase64() != null && ImageOptimizer.esBase64Imagen(u.getFotoBase64());
+            boolean tieneBase64Url = u.getFotoUrl() != null && ImageOptimizer.esBase64Imagen(u.getFotoUrl());
+            boolean existeEnDisco = ImageOptimizer.existeArchivoEnDisco(u.getFotoUrl()) || ImageOptimizer.existeArchivoEnDisco(rutaEsperada);
+
+            if (tieneRespaldoBd || tieneBase64Url || existeEnDisco) {
+                if (u.getFotoUrl() == null || u.getFotoUrl().isBlank() || tieneBase64Url) {
+                    u.setFotoUrl(rutaEsperada);
+                }
+            } else {
+                u.setFotoUrl(null);
             }
             u.setFotoBase64(null);
         }
@@ -90,21 +100,34 @@ public class UsuarioController {
 
     private void migrarFotoUsuarioSiBase64(Usuario u) {
         if (u == null) return;
+        String idArchivo = obtenerIdentificadorArchivoUsuario(u);
         if (ImageOptimizer.esBase64Imagen(u.getFotoUrl())) {
-            String idArchivo = obtenerIdentificadorArchivoUsuario(u);
             String base64Opt = ImageOptimizer.optimizarFotoPerfil(u.getFotoUrl());
             u.setFotoBase64(base64Opt);
             String nuevaUrl = ImageOptimizer.guardarFotoPerfilEnDisco(base64Opt, "usuarios", idArchivo);
-            if (!nuevaUrl.equals(u.getFotoUrl())) {
-                u.setFotoUrl(nuevaUrl);
-                try {
-                    usuarioRepository.save(u);
-                } catch (Exception ignored) {}
-            }
+            u.setFotoUrl(nuevaUrl);
+            try {
+                usuarioRepository.save(u);
+            } catch (Exception ignored) {}
         } else if (u.getFotoBase64() != null && ImageOptimizer.esBase64Imagen(u.getFotoBase64())) {
-            String idArchivo = obtenerIdentificadorArchivoUsuario(u);
-            if (!ImageOptimizer.existeArchivoEnDisco(u.getFotoUrl())) {
+            String rutaEsperada = "/uploads/usuarios/" + idArchivo + ".jpg";
+            if (!ImageOptimizer.existeArchivoEnDisco(u.getFotoUrl()) && !ImageOptimizer.existeArchivoEnDisco(rutaEsperada)) {
                 ImageOptimizer.restaurarArchivoEnDisco("usuarios", idArchivo + ".jpg", u.getFotoBase64());
+            }
+            if (u.getFotoUrl() == null || u.getFotoUrl().isBlank()) {
+                u.setFotoUrl(rutaEsperada);
+            }
+        } else if (u.getFotoUrl() != null && u.getFotoUrl().startsWith("/uploads/")) {
+            if (ImageOptimizer.existeArchivoEnDisco(u.getFotoUrl())) {
+                String recuperado = ImageOptimizer.leerArchivoDiscoComoBase64(u.getFotoUrl());
+                if (recuperado != null) {
+                    u.setFotoBase64(recuperado);
+                    try {
+                        usuarioRepository.save(u);
+                    } catch (Exception ignored) {}
+                }
+            } else {
+                u.setFotoUrl(null);
             }
         }
     }
@@ -201,7 +224,9 @@ public class UsuarioController {
         }
         if (usuario.getFotoUrl() != null && ImageOptimizer.esBase64Imagen(usuario.getFotoUrl())) {
             String idArchivo = obtenerIdentificadorArchivoUsuario(usuario);
-            usuario.setFotoUrl(ImageOptimizer.guardarFotoPerfilEnDisco(usuario.getFotoUrl(), "usuarios", idArchivo));
+            String base64Opt = ImageOptimizer.optimizarFotoPerfil(usuario.getFotoUrl());
+            usuario.setFotoBase64(base64Opt);
+            usuario.setFotoUrl(ImageOptimizer.guardarFotoPerfilEnDisco(base64Opt, "usuarios", idArchivo));
         }
         if (usuario.getEstatus() == null) {
             usuario.setEstatus("Activo");
