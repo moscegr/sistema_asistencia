@@ -21,8 +21,10 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.HtmlUtils;
 
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.FilterChain;
@@ -101,6 +103,7 @@ public class SecurityConfig {
                         } else if (estado[0] >= MAX_INTENTOS_LOGIN) {
                             long espera = Math.max(1, (VENTANA_BLOQUEO_MS - (ahora - estado[1])) / 1000);
                             APP_LOG.warn("IP bloqueada por exceso de intentos fallidos: {} (Espera restante: {}s)", ip, espera);
+                            String ipSegura = HtmlUtils.htmlEscape(ip != null ? ip : "desconocida");
                             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                             response.setContentType("text/html;charset=UTF-8");
                             response.getWriter().write(
@@ -109,7 +112,7 @@ public class SecurityConfig {
                                 ".card{background:#161b22;padding:32px;border-radius:12px;border:1px solid #30363d;max-width:440px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,0.5);}" +
                                 "h2{color:#f85149;margin-bottom:12px;}p{color:#8b949e;line-height:1.6;}.btn{display:inline-block;margin-top:20px;padding:10px 20px;background:#7b1b37;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold;}</style></head>" +
                                 "<body><div class='card'><h2>Demasiados intentos fallidos</h2>" +
-                                "<p>Tu dirección IP (<code>" + ip + "</code>) ha sido bloqueada temporalmente por protección contra fuerza bruta.</p>" +
+                                "<p>Tu dirección IP (<code>" + ipSegura + "</code>) ha sido bloqueada temporalmente por protección contra fuerza bruta.</p>" +
                                 "<p>Por favor espera <b>" + espera + " segundos</b> antes de volver a intentar.</p>" +
                                 "<a href='/login' class='btn'>Volver al Login</a>" +
                                 "</div></body></html>"
@@ -186,8 +189,8 @@ public class SecurityConfig {
                     "media-src 'self' blob: data: mediastream:; " +
                     // Workers (para procesamiento facial y decodificación QR en hilos secundarios)
                     "worker-src 'self' blob:; " +
-                    // Conexiones: self + blobs + APIs de mapas
-                    "connect-src 'self' blob: data: https://maps.googleapis.com https://*.googleapis.com; " +
+                    // Conexiones: self + blobs + APIs de mapas y CDNs declarados
+                    "connect-src 'self' blob: data: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://maps.googleapis.com https://*.googleapis.com; " +
                     // Iframes: Google Maps embed
                     "frame-src https://www.google.com https://maps.google.com https://maps.googleapis.com; " +
                     "frame-ancestors 'none'; " +
@@ -198,17 +201,37 @@ public class SecurityConfig {
             // ── Rutas públicas y protegidas ──────────────────────────────────────
             .authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
-                // Recursos estáticos públicos (incluye logos y fotos optimizadas en /uploads/**)
+                // Recursos estáticos públicos estrictamente necesarios (NO incluye /uploads/** completo)
                 .requestMatchers(
                     "/", "/index", "/landing", "/login", "/login/**", "/logout",
-                    "/css/**", "/js/**", "/img/**", "/qrs/**", "/uploads/**",
+                    "/css/**", "/js/**", "/img/**", "/qrs/**",
                     "/models/**", "/error", "/favicon.ico", "/favicon.png"
                 ).permitAll()
-                // Configuración pública de lectura (nombre del plantel, logo, etc.)
-                .requestMatchers(HttpMethod.GET, "/api/configuracion/sistema", "/api/configuracion/escolar").permitAll()
+
+                // --- PROTECCIÓN ESTRICTA DE ARCHIVOS EN /uploads/** ---
+                // Firma del director y sello institucional: estrictamente restringidos a ADMIN
+                .requestMatchers(
+                    "/uploads/logos/*firma*", "/uploads/logos/*FIRMA*",
+                    "/uploads/logos/*sello*", "/uploads/logos/*SELLO*"
+                ).hasRole("ADMIN")
+                // Únicamente logotipos públicos de marca permitidos para landing/login
+                .requestMatchers(HttpMethod.GET,
+                    "/uploads/logos/logo_plantel*", "/uploads/logos/logo_inicio*", "/uploads/logos/tigre*"
+                ).permitAll()
+                // Fotografías de estudiantes y personal: solo usuarios autenticados con rol operativo
+                .requestMatchers(HttpMethod.GET, "/uploads/alumnos/**", "/uploads/usuarios/**")
+                    .hasAnyRole("ADMIN", "ORIENTACION", "PREFECTO", "GUARDIA")
+                // Cualquier otro recurso bajo /uploads/** requiere rol ADMIN
+                .requestMatchers("/uploads/**").hasRole("ADMIN")
+
+                // Configuración pública de lectura: ConfiguracionController aplica lista blanca estricta para anónimos
+                .requestMatchers(HttpMethod.GET, "/api/configuracion/sistema").permitAll()
 
                 // Endpoint para consultar datos y rol de la sesión activa
                 .requestMatchers("/api/usuarios/me").authenticated()
+
+                // Endpoints de diagnóstico/reparación solo ADMIN
+                .requestMatchers("/api/alumnos/diagnostico-fotos", "/api/usuarios/diagnostico-fotos").hasRole("ADMIN")
 
                 // --- REGLAS SEGURIDAD API ---
                 .requestMatchers(HttpMethod.GET,    "/api/usuarios/**").hasAnyRole("ADMIN", "ORIENTACION", "PREFECTO", "GUARDIA")
@@ -251,7 +274,10 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PUT,    "/api/configuracion/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/configuracion/**").hasRole("ADMIN")
 
-                .requestMatchers("/api/whatsapp/**").hasAnyRole("ADMIN", "ORIENTACION", "PREFECTO", "GUARDIA")
+                // WhatsApp: envío usando credenciales de servidor para roles operativos; pruebas directas de proveedor solo ADMIN
+                .requestMatchers(HttpMethod.POST, "/api/whatsapp/enviar-mensaje", "/api/whatsapp/enviar")
+                    .hasAnyRole("ADMIN", "ORIENTACION", "PREFECTO", "GUARDIA")
+                .requestMatchers("/api/whatsapp/**").hasRole("ADMIN")
 
                 .requestMatchers(HttpMethod.GET,    "/api/calendario/**").hasAnyRole("ADMIN", "ORIENTACION", "PREFECTO", "GUARDIA")
                 .requestMatchers(HttpMethod.POST,   "/api/calendario/**").hasRole("ADMIN")
@@ -319,11 +345,27 @@ public class SecurityConfig {
             // ── Manejo de errores de acceso ──────────────────────────────────────
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint((request, response, authException) -> {
-                    response.sendRedirect("/login");
+                    String uri = request.getRequestURI();
+                    if (uri != null && (uri.startsWith("/api/") || uri.startsWith("/uploads/"))) {
+                        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                        response.setHeader("Cache-Control", "no-store");
+                        response.setContentType("application/json;charset=UTF-8");
+                        response.getWriter().write("{\"error\":\"Autenticación requerida\"}");
+                    } else {
+                        response.sendRedirect("/login");
+                    }
                 })
                 .accessDeniedHandler((request, response, accessDeniedException) -> {
+                    String uri = request.getRequestURI();
+                    if (uri != null && (uri.startsWith("/api/") || uri.startsWith("/uploads/"))) {
+                        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                        response.setHeader("Cache-Control", "no-store");
+                        response.setContentType("application/json;charset=UTF-8");
+                        response.getWriter().write("{\"error\":\"Acceso denegado\"}");
+                        return;
+                    }
                     Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-                    if (auth != null && auth.isAuthenticated() && !(auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken)) {
+                    if (auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken)) {
                         if (auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().contains("GUARDIA"))) {
                             response.sendRedirect("/admin/escaneo");
                         } else {

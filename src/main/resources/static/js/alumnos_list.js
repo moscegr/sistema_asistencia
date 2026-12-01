@@ -453,22 +453,14 @@ async function enviarWhatsappPersonalizado(matricula) {
     Swal.fire({ title: 'Despachando mensaje por WhatsApp...', didOpen: () => Swal.showLoading() });
 
     try {
-        const resWs = await fetch('/api/configuracion/whatsapp');
-        if (!resWs.ok) throw new Error("No hay API de WhatsApp configurada.");
-        const configWs = await resWs.json();
-
-        const tipoEndpoint = (configWs.tipo_api || 'EVOLUTION').toLowerCase();
-
-        const res = await fetch(`/api/whatsapp/${tipoEndpoint}`, {
+        const res = await fetch('/api/whatsapp/enviar-mensaje', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                apiUrl: configWs.apiUrl || configWs.serverUrl,
-                apiKey: configWs.apiKey || configWs.token,
-                token: configWs.token || configWs.apiKey,
-                instanceName: configWs.instanceName || configWs.sessionName || (window.cfgSistemaGlobal && window.cfgSistemaGlobal.cct_escuela) || 'asistencia',
                 to: tel,
-                body: mensajeTxt
+                telefono: tel,
+                body: mensajeTxt,
+                mensaje: mensajeTxt
             })
         });
 

@@ -613,7 +613,7 @@ function configurarFormularioContacto() {
             Swal.fire({
                 icon: 'success',
                 title: '¡Mensaje Recibido!',
-                html: 'Gracias por contactarnos <b>' + nombre + '</b>.<br>El departamento de Orientación Educativa del CBTis 134 responderá a <b>' + email + '</b> a la brevedad.',
+                text: `Gracias por contactarnos ${nombre}. El departamento de Orientación Educativa del CBTis 134 responderá a ${email} a la brevedad.`,
                 confirmButtonColor: '#7b1b37'
             });
         } else {

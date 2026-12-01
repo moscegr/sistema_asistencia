@@ -42,9 +42,12 @@ public class VistaController {
     }
 
     @ModelAttribute("configSistema")
-    public Map<String, Object> cargarConfiguracionGlobal() {
+    public Map<String, Object> cargarConfiguracionGlobal(Authentication auth) {
+        boolean autenticado = ConfiguracionController.esUsuarioAutenticado(auth);
+        boolean esAdmin = ConfiguracionController.esAdministrador(auth);
+
         if (cachedConfigSistema != null && (System.currentTimeMillis() - cachedConfigSistemaTime) < CACHE_TTL_MS) {
-            return new HashMap<>(cachedConfigSistema);
+            return ConfiguracionController.filtrarConfiguracionSistema(cachedConfigSistema, autenticado, esAdmin);
         }
 
         if (mongoTemplate != null) {
@@ -116,10 +119,11 @@ public class VistaController {
                             mongoTemplate.save(doc, "configuracion");
                         } catch (Exception ignored) {}
                     }
-                    Map<String, Object> resultado = new HashMap<>(doc);
-                    cachedConfigSistema = resultado;
+                    // Guardar en caché sin campos *_base64 y siempre devolver filtrado por privilegios
+                    Map<String, Object> sinBase64 = ConfiguracionController.filtrarConfiguracionSistema(doc, true, true);
+                    cachedConfigSistema = sinBase64;
                     cachedConfigSistemaTime = System.currentTimeMillis();
-                    return resultado;
+                    return ConfiguracionController.filtrarConfiguracionSistema(sinBase64, autenticado, esAdmin);
                 }
             } catch (Exception ignored) {}
         }

@@ -6,7 +6,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
@@ -29,8 +32,92 @@ public class ConfiguracionController {
     @Value("${app.upload.dir:/app/uploads}")
     private String uploadDir;
 
+    private static final Set<String> CAMPOS_PUBLICOS_SISTEMA = Set.of(
+            "nombre_plantel",
+            "nombre_oficial_plantel",
+            "slogan_plantel",
+            "logo_plantel_url",
+            "logo_inicio_url",
+            "cct_escuela",
+            "telefono_escuela",
+            "direccion_plantel",
+            "ciudad_plantel"
+    );
+
+    private static final Set<String> CAMPOS_ADMIN_SOLO_SISTEMA = Set.of(
+            "firma_director_url",
+            "sello_institucional_url"
+    );
+
+    private static final Set<String> CAMPOS_WHATSAPP_NO_SECRETOS = Set.of(
+            "notificaciones_whatsapp_activas",
+            "plantilla_entrada",
+            "plantilla_salida",
+            "tipo_api"
+    );
+
+    public static boolean esUsuarioAutenticado(Authentication auth) {
+        return auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken);
+    }
+
+    public static boolean esAdministrador(Authentication auth) {
+        if (!esUsuarioAutenticado(auth) || auth.getAuthorities() == null) return false;
+        return auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equalsIgnoreCase(a.getAuthority()));
+    }
+
+    /**
+     * Filtra la configuración del sistema según el nivel de privilegios del solicitante.
+     * - Anónimo: únicamente campos de identidad pública (sin firma, sello, base64 ni nombres internos).
+     * - Autenticado no-ADMIN: omite firma_director_url, sello_institucional_url y todos los *_base64.
+     * - ADMIN: incluye firma_director_url y sello_institucional_url, omitiendo siempre los *_base64.
+     */
+    public static Map<String, Object> filtrarConfiguracionSistema(Map<String, Object> origen, boolean autenticado, boolean esAdmin) {
+        Map<String, Object> resultado = new LinkedHashMap<>();
+        if (origen == null) return resultado;
+
+        if (!autenticado) {
+            for (String campo : CAMPOS_PUBLICOS_SISTEMA) {
+                if (origen.containsKey(campo)) {
+                    Object val = origen.get(campo);
+                    if (val instanceof String s && ImageOptimizer.esBase64Imagen(s)) {
+                        continue;
+                    }
+                    resultado.put(campo, val);
+                }
+            }
+            return resultado;
+        }
+
+        for (Map.Entry<String, Object> entry : origen.entrySet()) {
+            String key = entry.getKey();
+            if (key == null) continue;
+            if (key.toLowerCase().endsWith("_base64")) continue;
+            if (!esAdmin && CAMPOS_ADMIN_SOLO_SISTEMA.contains(key)) continue;
+            resultado.put(key, entry.getValue());
+        }
+        return resultado;
+    }
+
+    public static Map<String, Object> filtrarConfiguracionWhatsapp(Map<String, Object> origen, boolean esAdmin) {
+        Map<String, Object> resultado = new LinkedHashMap<>();
+        if (origen == null) return resultado;
+        if (esAdmin) {
+            resultado.putAll(origen);
+            return resultado;
+        }
+        for (String campo : CAMPOS_WHATSAPP_NO_SECRETOS) {
+            if (origen.containsKey(campo)) {
+                resultado.put(campo, origen.get(campo));
+            }
+        }
+        return resultado;
+    }
+
     @GetMapping("/{id}")
-    public ResponseEntity<Map<String, Object>> obtenerPorId(@PathVariable String id) {
+    public ResponseEntity<Map<String, Object>> obtenerPorId(@PathVariable String id, Authentication auth) {
+        boolean autenticado = esUsuarioAutenticado(auth);
+        boolean esAdmin = esAdministrador(auth);
         Document doc = mongoTemplate.findById(id, Document.class, "configuracion");
         
         if (doc == null) {
@@ -195,6 +282,23 @@ public class ConfiguracionController {
             } catch (Exception ignored) {}
         }
         
+        if ("sistema".equals(id) && doc != null) {
+            Map<String, Object> filtrado = filtrarConfiguracionSistema(doc, autenticado, esAdmin);
+            String cacheHeader = autenticado
+                    ? "private, no-store, no-cache, must-revalidate"
+                    : "no-cache, must-revalidate";
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CACHE_CONTROL, cacheHeader)
+                    .body(filtrado);
+        }
+
+        if ("whatsapp".equals(id) && doc != null) {
+            Map<String, Object> filtradoWs = filtrarConfiguracionWhatsapp(doc, esAdmin);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CACHE_CONTROL, "private, no-store, no-cache, must-revalidate")
+                    .body(filtradoWs);
+        }
+
         return ResponseEntity.ok(doc);
     }
 
@@ -313,6 +417,11 @@ public class ConfiguracionController {
         }
         doc.putAll(body);
         mongoTemplate.save(doc, "configuracion");
+        if ("sistema".equals(id)) {
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CACHE_CONTROL, "private, no-store, no-cache, must-revalidate")
+                    .body(filtrarConfiguracionSistema(doc, true, true));
+        }
         return ResponseEntity.ok(doc);
     }
 

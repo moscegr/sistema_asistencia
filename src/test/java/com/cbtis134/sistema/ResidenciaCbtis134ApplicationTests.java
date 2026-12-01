@@ -18,7 +18,7 @@ class ResidenciaCbtis134ApplicationTests {
     @Test
     void testClasspathResource() {
         UploadFallbackController ctrl = new UploadFallbackController();
-        ResponseEntity<byte[]> resp = ctrl.servirOReconstruirArchivo("logos", "logo_plantel.jpg");
+        ResponseEntity<byte[]> resp = ctrl.servirOReconstruirArchivo("logos", "logo_plantel.jpg", null);
         System.out.println("Default fallback status: " + resp.getStatusCode());
         assertNotNull(resp.getBody());
         assertTrue(resp.getBody().length > 0);
@@ -52,7 +52,7 @@ class ResidenciaCbtis134ApplicationTests {
         String fileName = res.substring(res.lastIndexOf('/') + 1);
 
         UploadFallbackController ctrl = new UploadFallbackController();
-        ResponseEntity<byte[]> resp = ctrl.servirOReconstruirArchivo("logos", fileName);
+        ResponseEntity<byte[]> resp = ctrl.servirOReconstruirArchivo("logos", fileName, null);
         System.out.println("Status: " + resp.getStatusCode());
         System.out.println("Content-Type: " + resp.getHeaders().getContentType());
         System.out.println("Bytes length: " + (resp.getBody() != null ? resp.getBody().length : "null"));

@@ -1,5 +1,6 @@
 package com.cbtis134.sistema.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
@@ -12,6 +13,7 @@ public class Usuario {
     private String id;
     private String uid;
     private String correo;
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String password;
     private String nombre;
     private String rol;

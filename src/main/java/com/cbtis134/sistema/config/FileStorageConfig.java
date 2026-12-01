@@ -57,8 +57,24 @@ public class FileStorageConfig implements WebMvcConfigurer {
 
     @Override
     public void addCorsMappings(org.springframework.web.servlet.config.annotation.CorsRegistry registry) {
+        String customOrigins = System.getenv("APP_ALLOWED_ORIGINS");
+        String[] patterns;
+        if (customOrigins != null && !customOrigins.isBlank()) {
+            patterns = java.util.Arrays.stream(customOrigins.split(","))
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty() && !"*".equals(s))
+                    .toArray(String[]::new);
+        } else {
+            patterns = new String[]{
+                    "https://cbtis134.edu.mx",
+                    "https://www.cbtis134.edu.mx",
+                    "https://*.edu.mx",
+                    "http://localhost:*",
+                    "http://127.0.0.1:*"
+            };
+        }
         registry.addMapping("/**")
-                .allowedOriginPatterns("*")
+                .allowedOriginPatterns(patterns)
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS")
                 .allowedHeaders("*")
                 .allowCredentials(true);

@@ -54,7 +54,8 @@ public class CustomErrorController implements ErrorController {
             try {
                 Document doc = mongoTemplate.findById("sistema", Document.class, "configuracion");
                 if (doc != null) {
-                    return doc;
+                    // Nunca exponer firma, sello ni datos internos en páginas de error públicas
+                    return ConfiguracionController.filtrarConfiguracionSistema(doc, false, false);
                 }
             } catch (Exception ignored) {}
         }

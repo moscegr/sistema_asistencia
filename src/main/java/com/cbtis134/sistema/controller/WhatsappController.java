@@ -73,11 +73,7 @@ public class WhatsappController {
         }
 
         String tipoApi = null;
-        if (payload.containsKey("tipo_api") && payload.get("tipo_api") != null) {
-            tipoApi = String.valueOf(payload.get("tipo_api"));
-        } else if (payload.containsKey("tipoApi") && payload.get("tipoApi") != null) {
-            tipoApi = String.valueOf(payload.get("tipoApi"));
-        } else if (configWs != null && configWs.containsKey("tipo_api")) {
+        if (configWs != null && configWs.containsKey("tipo_api")) {
             tipoApi = configWs.getString("tipo_api");
         }
 
@@ -87,19 +83,16 @@ public class WhatsappController {
         tipoApi = tipoApi.trim().toUpperCase();
 
         Map<String, String> dispatchMap = new HashMap<>();
-        dispatchMap.put("to", to);
-        dispatchMap.put("body", body);
-
         if (configWs != null) {
             for (String key : configWs.keySet()) {
                 Object val = configWs.get(key);
                 if (val != null) dispatchMap.put(key, String.valueOf(val));
             }
         }
-        for (String key : payload.keySet()) {
-            Object val = payload.get(key);
-            if (val != null) dispatchMap.put(key, String.valueOf(val));
-        }
+        // Solo aceptar destinatario y contenido del mensaje desde el cliente;
+        // las URLs, tokens y claves API se cargan exclusivamente desde MongoDB (evita SSRF y fuga de secretos).
+        dispatchMap.put("to", to);
+        dispatchMap.put("body", body);
 
         switch (tipoApi) {
             case "EVOLUTION":
