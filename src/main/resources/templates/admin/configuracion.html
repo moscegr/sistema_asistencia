@@ -30,7 +30,7 @@
                 
                 <div class="row g-4">
                 
-				<div class="col-md-12 mb-4">
+				<div class="col-12">
 				    <div class="card card-custom shadow-sm p-4">
 				        <div class="row align-items-center">
 				            <div class="col-md-7">
@@ -73,10 +73,9 @@
 				            </div>
 				        </div>
 				    </div>
-				</div>	</div>
-				
+				</div>
 
-				<div class="col-md-12 mb-4">
+				<div class="col-12">
 				    <div class="card card-custom shadow-sm p-4 h-100">
 				        <div class="d-flex justify-content-between align-items-center user-select-none" data-bs-toggle="collapse" data-bs-target="#colapsoInstitucion" aria-expanded="true" style="cursor: pointer;">
 				            <h5 class="fw-bold mb-0 text-guinda">
@@ -213,7 +212,7 @@
 				</div>
 				
 				
-				<div class="col-md-12 mb-4">
+				<div class="col-12">
 				    <div class="card card-custom shadow-sm p-4 h-100">
 				        <div class="d-flex justify-content-between align-items-center user-select-none" data-bs-toggle="collapse" data-bs-target="#colapsoEspecialidades" aria-expanded="false" style="cursor: pointer;">
 				            <h5 class="fw-bold mb-0 text-guinda">
@@ -275,7 +274,7 @@
 				</div>
 
 
-				<div class="col-12 mb-4">
+				<div class="col-12">
 				    <div class="card card-custom shadow-sm p-4 border-start border-5 border-success h-100">
 				        <div class="d-flex justify-content-between align-items-center user-select-none" data-bs-toggle="collapse" data-bs-target="#colapsoWhatsApp" aria-expanded="false" style="cursor: pointer;">
 				            <h5 class="fw-bold mb-0 text-success">
@@ -369,54 +368,12 @@
 				                    </div>
 				                </div>
 				            </div>
-				            </div>
 				        </div>
 				    </div>
 				</div>
 
-
-				<div class="modal fade" id="modalEditarEsp" tabindex="-1" aria-hidden="true">
-				    <div class="modal-dialog modal-dialog-centered">
-				        <div class="modal-content border-0 shadow-lg" style="border-radius: 15px;">
-				            <div class="modal-header bg-guinda text-white">
-				                <h5 class="modal-title fw-bold">Editar Especialidad</h5>
-				                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-				            </div>
-				            <div class="modal-body p-4">
-				                <form id="formEditarEsp">
-				                    <input type="hidden" id="editIndex">
-				                    <div class="mb-3">
-				                        <label class="form-label small fw-bold">Nombre Completo</label>
-				                        <input type="text" id="editNombre" class="form-control" required>
-				                    </div>
-				                    <div class="mb-3">
-				                        <label class="form-label small fw-bold">Alias (Excel)</label>
-				                        <input type="text" id="editAlias" class="form-control" required>
-				                    </div>
-				                    <div class="mb-3">
-				                        <label class="form-label small fw-bold">Color Identidad</label>
-				                        <input type="color" id="editColor" class="form-control form-control-color w-100">
-				                    </div>
-				                    <div class="mb-3">
-				                        <label class="form-label small fw-bold">Turno Predeterminado</label>
-				                        <select id="editTurno" class="form-select" required>
-				                            <option value="Matutino">Matutino</option>
-				                            <option value="Vespertino">Vespertino</option>
-				                            <option value="Mixto">Mixto</option>
-				                        </select>
-				                    </div>
-				                    <div class="mb-3 text-center mt-4">
-				                        <button type="submit" class="btn btn-guinda px-5 rounded-pill">Guardar Cambios</button>
-				                    </div>
-				                </form>
-				            </div>
-				        </div>
-				    </div>
-				</div>
-				
-				
-				<div class="col-12 mb-4">
-				    <div class="card card-custom shadow-sm p-4 border-start border-5 border-guinda mb-4">
+				<div class="col-12">
+				    <div class="card card-custom shadow-sm p-4 border-start border-5 border-guinda">
 				        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
 				            <h5 class="fw-bold text-guinda mb-0">
 				                <i class="bi bi-arrow-left-right me-2"></i>Centro de Migración y Respaldos (VPS / Local)
@@ -433,7 +390,9 @@
 				            </button>
 				        </div>
 				    </div>
+				</div>
 
+				<div class="col-12">
 				    <div class="card card-custom shadow-sm p-4 border-start border-5 border-danger">
 				        <h5 class="fw-bold mb-3 text-danger">
 				            <i class="bi bi-exclamation-triangle-fill me-2"></i>Configuraciones de Mantenimiento Crítico
@@ -484,6 +443,45 @@
 		</div>
 	</div>
 </div>
+
+	<div class="modal fade" id="modalEditarEsp" tabindex="-1" aria-hidden="true">
+	    <div class="modal-dialog modal-dialog-centered">
+	        <div class="modal-content border-0 shadow-lg" style="border-radius: 15px;">
+	            <div class="modal-header bg-guinda text-white">
+	                <h5 class="modal-title fw-bold">Editar Especialidad</h5>
+	                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+	            </div>
+	            <div class="modal-body p-4">
+	                <form id="formEditarEsp">
+	                    <input type="hidden" id="editIndex">
+	                    <div class="mb-3">
+	                        <label class="form-label small fw-bold">Nombre Completo</label>
+	                        <input type="text" id="editNombre" class="form-control" required>
+	                    </div>
+	                    <div class="mb-3">
+	                        <label class="form-label small fw-bold">Alias (Excel)</label>
+	                        <input type="text" id="editAlias" class="form-control" required>
+	                    </div>
+	                    <div class="mb-3">
+	                        <label class="form-label small fw-bold">Color Identidad</label>
+	                        <input type="color" id="editColor" class="form-control form-control-color w-100">
+	                    </div>
+	                    <div class="mb-3">
+	                        <label class="form-label small fw-bold">Turno Predeterminado</label>
+	                        <select id="editTurno" class="form-select" required>
+	                            <option value="Matutino">Matutino</option>
+	                            <option value="Vespertino">Vespertino</option>
+	                            <option value="Mixto">Mixto</option>
+	                        </select>
+	                    </div>
+	                    <div class="mb-3 text-center mt-4">
+	                        <button type="submit" class="btn btn-guinda px-5 rounded-pill">Guardar Cambios</button>
+	                    </div>
+	                </form>
+	            </div>
+	        </div>
+	    </div>
+	</div>
 
 	<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
