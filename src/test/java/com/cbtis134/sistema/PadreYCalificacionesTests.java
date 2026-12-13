@@ -423,4 +423,51 @@ class PadreYCalificacionesTests {
         assertEquals("A", creada.getGrupo());
         assertEquals("VESPERTINO", creada.getTurno());
     }
+
+    @Test
+    void testBoletaPdfUsaConfiguracionDirectorFirmaYFormatoOficial() {
+        assertEquals("1", BoletaPdfService.normalizarSemestreNumero("PRIMER SEMESTRE"));
+        assertEquals("5", BoletaPdfService.normalizarSemestreNumero("5"));
+        assertEquals("1A", BoletaPdfService.formatearGrupo("1", "A"));
+        assertEquals("5D", BoletaPdfService.formatearGrupo("5", "5D"));
+        assertEquals("2024-2027", BoletaPdfService.resolverGeneracion(null, "24312051340234"));
+
+        String png1x1 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+        org.bson.Document cfgMock = new org.bson.Document("_id", "sistema")
+                .append("nombre_plantel", "CBTIS NO. 134")
+                .append("cct_escuela", "12DCT0001L")
+                .append("nombre_director", "DIRECTOR CONFIGURADO TEST")
+                .append("firma_director_base64", png1x1);
+
+        BoletaPdfService pdfService = new BoletaPdfService() {
+            @Override
+            protected org.bson.Document obtenerDocumentoConfigSistema() {
+                return cfgMock;
+            }
+        };
+
+        BoletaSemestral b = new BoletaSemestral();
+        b.setCarrera("INTELIGENCIA ARTIFICIAL");
+        b.setNoControl("24312051340234");
+        b.setNombreCompleto("GARCIA MARTINEZ KIMBERLY YAMILETH");
+        b.setSemestre("PRIMER SEMESTRE");
+        b.setGrupo("A");
+        b.setTurno("VESPERTINO");
+        b.setPeriodo("SEMESTRAL 1 - 2026");
+
+        MateriaCalificacion mat = new MateriaCalificacion();
+        mat.setClaveMateria("30531-0007-23FE");
+        mat.setNombreAsignatura("CULTURA DIGITAL I");
+        mat.setNombreDocente("CRUZ ENRIQUE GARCIA");
+        mat.setParcial1("10");
+        mat.setParcial2("9");
+        mat.setAsistencia1("25");
+        mat.setAsistencia2("15");
+        b.setMaterias(List.of(mat));
+
+        byte[] pdf = pdfService.generarBoletaPdf(b);
+        assertNotNull(pdf);
+        assertTrue(pdf.length > 1024);
+        assertEquals("%PDF-", new String(pdf, 0, 5, StandardCharsets.US_ASCII));
+    }
 }

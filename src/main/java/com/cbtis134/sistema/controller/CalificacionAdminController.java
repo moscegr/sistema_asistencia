@@ -549,6 +549,10 @@ public class CalificacionAdminController {
             if (!noVacio(payload.getGrupo())) payload.setGrupo(match.grupo);
             if (!noVacio(payload.getTurno())) payload.setTurno(match.turno);
         }
+        if (!noVacio(payload.getGeneracion())) {
+            String genInf = BoletaPdfService.resolverGeneracion(null, payload.getNoControl());
+            if (!genInf.isEmpty()) payload.setGeneracion(genInf);
+        }
         BoletaSemestral guardada = boletaRepository.save(payload);
         actualizarPromedioAlumno(match, guardada.getPromedioGeneral());
         return ResponseEntity.status(HttpStatus.CREATED).body(guardada);
@@ -581,7 +585,11 @@ public class CalificacionAdminController {
         actual.setTurno(safe(payload.getTurno()).trim().toUpperCase(Locale.ROOT));
         actual.setSemestre(safe(payload.getSemestre()).trim());
         actual.setGrupo(safe(payload.getGrupo()).trim().toUpperCase(Locale.ROOT));
-        actual.setGeneracion(safe(payload.getGeneracion()).trim());
+        String genVal = safe(payload.getGeneracion()).trim();
+        if (genVal.isEmpty()) {
+            genVal = BoletaPdfService.resolverGeneracion(null, nc);
+        }
+        actual.setGeneracion(genVal);
         if (noVacio(payload.getPlantel())) actual.setPlantel(payload.getPlantel().trim());
         if (noVacio(payload.getClvCentro())) actual.setClvCentro(payload.getClvCentro().trim().toUpperCase(Locale.ROOT));
         actual.setFechaCorte(LocalDateTime.now().format(CORTE_FMT));

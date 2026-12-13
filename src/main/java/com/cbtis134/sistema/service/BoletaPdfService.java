@@ -1,5 +1,6 @@
 package com.cbtis134.sistema.service;
 
+import com.cbtis134.sistema.config.ImageOptimizer;
 import com.cbtis134.sistema.model.BoletaSemestral;
 import com.cbtis134.sistema.model.BoletaSemestral.MateriaCalificacion;
 import com.google.zxing.BarcodeFormat;
@@ -24,18 +25,23 @@ import org.springframework.stereotype.Service;
 
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.InputStream;
+import java.text.Normalizer;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Genera la Boleta de Calificaciones oficial en PDF (orientación horizontal)
- * replicando el diseño institucional de SISEEMS e incluyendo QR de verificación.
+ * replicando fielmente el diseño oficial de SISEEMS e integrando nombre/firma
+ * del director desde la configuración institucional.
  */
 @Service
 public class BoletaPdfService {
 
     private static final Color COLOR_BARRA_TITULO = new Color(112, 104, 104);
-    private static final Color COLOR_FILA_ZEBRA = new Color(217, 217, 217);
+    private static final Color COLOR_FILA_ZEBRA = new Color(204, 204, 204);
     private static final Color COLOR_MODULO_PADRE = new Color(204, 204, 204);
     private static final Color COLOR_ALERTA_TEXTO = new Color(153, 27, 27);
 
@@ -46,6 +52,8 @@ public class BoletaPdfService {
         if (boleta == null) {
             throw new IllegalArgumentException("La boleta no puede ser nula.");
         }
+
+        org.bson.Document cfgSistema = obtenerDocumentoConfigSistema();
 
         try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
             Document document = new Document(PageSize.LETTER.rotate(), 34, 34, 24, 24);
@@ -82,46 +90,52 @@ public class BoletaPdfService {
             barra.addCell(cBarra);
             document.add(barra);
 
-            // 3. Bloque de metadatos en 2 columnas
+            // 3. Metadatos en estructura idéntica al formato oficial SISEEMS
+            String subsistema = valorODefault(boleta.getSubsistema(),
+                    "DIRECCIÓN GENERAL DE EDUCACIÓN TECNOLÓGICA INDUSTRIAL Y DE SERVICIOS");
+            String plantelCfg = cfgSistema != null ? cfgSistema.getString("nombre_plantel") : null;
+            String cctCfg = cfgSistema != null ? cfgSistema.getString("cct_escuela") : null;
+            String plantel = valorODefault(boleta.getPlantel(), valorODefault(plantelCfg, "CBTIS NO. 134"));
+            String cct = valorODefault(boleta.getClvCentro(), valorODefault(cctCfg, "12DCT0001L"));
+            String semestreNum = normalizarSemestreNumero(boleta.getSemestre());
+            String grupoFmt = formatearGrupo(semestreNum, boleta.getGrupo());
+            String generacionFmt = resolverGeneracion(boleta.getGeneracion(), boleta.getNoControl());
+
             PdfPTable meta = new PdfPTable(new float[]{60f, 40f});
             meta.setWidthPercentage(94);
             meta.setHorizontalAlignment(Element.ALIGN_CENTER);
             meta.setSpacingAfter(10);
 
-            String subsistema = valorODefault(boleta.getSubsistema(),
-                    "DIRECCIÓN GENERAL DE EDUCACIÓN TECNOLÓGICA INDUSTRIAL Y DE SERVICIOS");
-            String plantel = valorODefault(boleta.getPlantel(), "CBTIS NO. 134");
-            String cct = valorODefault(boleta.getClvCentro(), "12DCT0001L");
+            PdfPCell rowSub = celdaMeta(lineaMeta("SUBSISTEMA: ", subsistema, fMetaLabel, fMetaVal));
+            rowSub.setColspan(2);
+            meta.addCell(rowSub);
 
-            PdfPCell metaIzq = new PdfPCell();
-            metaIzq.setBorder(Rectangle.NO_BORDER);
-            metaIzq.setPadding(2);
-            metaIzq.addElement(lineaMeta("SUBSISTEMA: ", subsistema, fMetaLabel, fMetaVal));
-            metaIzq.addElement(lineaMeta("CARRERA: ", valorODefault(boleta.getCarrera(), "—"), fMetaLabel, fMetaVal));
-            metaIzq.addElement(lineaMeta("PLANTEL: ", plantel, fMetaLabel, fMetaVal));
-            metaIzq.addElement(lineaMeta("CLAVE DEL CENTRO DE TRABAJO: ", cct, fMetaLabel, fMetaVal));
-            metaIzq.addElement(lineaMeta("NO. CONTROL: ", valorODefault(boleta.getNoControl(), "—"), fMetaLabel, fMetaVal));
-            metaIzq.addElement(lineaMeta("NOMBRE: ", valorODefault(boleta.getNombreCompleto(), "—"), fMetaLabel, fMetaVal));
-            metaIzq.addElement(lineaMeta("SEMESTRE: ", valorODefault(boleta.getSemestre(), "—"), fMetaLabel, fMetaVal));
+            PdfPCell rowCar = celdaMeta(lineaMeta("CARRERA: ", valorODefault(boleta.getCarrera(), "—"), fMetaLabel, fMetaVal));
+            rowCar.setColspan(2);
+            meta.addCell(rowCar);
 
-            PdfPCell metaDer = new PdfPCell();
-            metaDer.setBorder(Rectangle.NO_BORDER);
-            metaDer.setPadding(2);
-            metaDer.addElement(lineaMeta("TURNO: ", valorODefault(boleta.getTurno(), "—"), fMetaLabel, fMetaVal));
-            metaDer.addElement(lineaMeta("GRUPO: ", valorODefault(boleta.getGrupo(), "—"), fMetaLabel, fMetaVal));
-            metaDer.addElement(lineaMeta("GENERACION: ", valorODefault(boleta.getGeneracion(), "—"), fMetaLabel, fMetaVal));
-            metaDer.addElement(lineaMeta("MODALIDAD: ", valorODefault(boleta.getModalidad(), "BT"), fMetaLabel, fMetaVal));
-            metaDer.addElement(lineaMeta("PERIODO: ", valorODefault(boleta.getPeriodo(), "—"), fMetaLabel, fMetaVal));
+            meta.addCell(celdaMeta(lineaMeta("PLANTEL: ", plantel, fMetaLabel, fMetaVal)));
+            meta.addCell(celdaMeta(lineaMeta("TURNO: ", valorODefault(boleta.getTurno(), "—"), fMetaLabel, fMetaVal)));
 
-            meta.addCell(metaIzq);
-            meta.addCell(metaDer);
+            meta.addCell(celdaMeta(lineaMeta("CLAVE DEL CENTRO DE TRABAJO: ", cct, fMetaLabel, fMetaVal)));
+            meta.addCell(celdaMeta(lineaMeta("GRUPO: ", valorODefault(grupoFmt, "—"), fMetaLabel, fMetaVal)));
+
+            meta.addCell(celdaMeta(lineaMeta("NO. CONTROL: ", valorODefault(boleta.getNoControl(), "—"), fMetaLabel, fMetaVal)));
+            meta.addCell(celdaMeta(lineaMeta("GENERACION: ", valorODefault(generacionFmt, "—"), fMetaLabel, fMetaVal)));
+
+            meta.addCell(celdaMeta(lineaMeta("NOMBRE: ", valorODefault(boleta.getNombreCompleto(), "—"), fMetaLabel, fMetaVal)));
+            meta.addCell(celdaMeta(lineaMeta("MODALIDAD: ", valorODefault(boleta.getModalidad(), "BT"), fMetaLabel, fMetaVal)));
+
+            meta.addCell(celdaMeta(lineaMeta("SEMESTRE: ", valorODefault(semestreNum, "—"), fMetaLabel, fMetaVal)));
+            meta.addCell(celdaMeta(new Phrase("")));
+
             document.add(meta);
 
-            // 4. Tabla de materias
+            // 4. Tabla de materias (fiel a SISEEMS)
             boolean mostrarFinal = tieneColumnaFinal(boleta.getMaterias());
             float[] widths = mostrarFinal
-                    ? new float[]{15f, 38f, 6.5f, 6.5f, 6.5f, 7f, 6.5f, 6.5f, 7.5f}
-                    : new float[]{17f, 43f, 6.5f, 6.5f, 6.5f, 7f, 6.5f, 7f};
+                    ? new float[]{16f, 40f, 6.2f, 6.2f, 6.2f, 6.2f, 6.2f, 6.2f, 6.8f}
+                    : new float[]{17f, 44f, 6.5f, 6.5f, 6.5f, 6.5f, 6.5f, 6.5f};
 
             PdfPTable tabla = new PdfPTable(widths);
             tabla.setWidthPercentage(96);
@@ -130,14 +144,14 @@ public class BoletaPdfService {
 
             agregarHeaderCelda(tabla, "MATERIAS", fTablaHeader, Element.ALIGN_LEFT);
             agregarHeaderCelda(tabla, "ASIGNATURA/ MODULO", fTablaHeader, Element.ALIGN_LEFT);
-            agregarHeaderCelda(tabla, "1ER. P.", fTablaHeader, Element.ALIGN_CENTER);
-            agregarHeaderCelda(tabla, "2DO. P.", fTablaHeader, Element.ALIGN_CENTER);
-            agregarHeaderCelda(tabla, "3ER. P.", fTablaHeader, Element.ALIGN_CENTER);
-            agregarHeaderCelda(tabla, "1ER. A.", fTablaHeader, Element.ALIGN_CENTER);
-            agregarHeaderCelda(tabla, "2DO. A.", fTablaHeader, Element.ALIGN_CENTER);
-            agregarHeaderCelda(tabla, "3ER. A.", fTablaHeader, Element.ALIGN_CENTER);
+            agregarHeaderCelda(tabla, "1ER. P.", fTablaHeader, Element.ALIGN_LEFT);
+            agregarHeaderCelda(tabla, "2DO. P.", fTablaHeader, Element.ALIGN_LEFT);
+            agregarHeaderCelda(tabla, "3ER. P.", fTablaHeader, Element.ALIGN_LEFT);
+            agregarHeaderCelda(tabla, "1ER. A.", fTablaHeader, Element.ALIGN_LEFT);
+            agregarHeaderCelda(tabla, "2DO. A.", fTablaHeader, Element.ALIGN_LEFT);
+            agregarHeaderCelda(tabla, "3ER. A.", fTablaHeader, Element.ALIGN_LEFT);
             if (mostrarFinal) {
-                agregarHeaderCelda(tabla, "FINAL", fTablaHeader, Element.ALIGN_CENTER);
+                agregarHeaderCelda(tabla, "FINAL", fTablaHeader, Element.ALIGN_LEFT);
             }
 
             List<MateriaCalificacion> materias = boleta.getMaterias();
@@ -147,33 +161,27 @@ public class BoletaPdfService {
                         ? COLOR_MODULO_PADRE
                         : (i % 2 == 1 ? COLOR_FILA_ZEBRA : Color.WHITE);
 
-                String colClave = !vacio(m.getClaveMateria())
-                        ? m.getClaveMateria()
-                        : (!vacio(m.getTipoAcreditacion()) ? m.getTipoAcreditacion() : "—");
-
-                String colNombre = valorODefault(m.getNombreAsignatura(), "—");
-                if (!vacio(m.getNombreDocente())) {
-                    colNombre += "\nDocente: " + m.getNombreDocente();
-                }
+                String colClave = valorOEmpty(m.getClaveMateria());
+                String colNombre = valorOEmpty(m.getNombreAsignatura());
 
                 agregarDataCelda(tabla, colClave, fTablaData, bg, Element.ALIGN_LEFT);
                 agregarDataCelda(tabla, colNombre, fTablaData, bg, Element.ALIGN_LEFT);
                 agregarCalifCelda(tabla, m.getParcial1(), fTablaData, fTablaAlerta, bg);
                 agregarCalifCelda(tabla, m.getParcial2(), fTablaData, fTablaAlerta, bg);
                 agregarCalifCelda(tabla, m.getParcial3(), fTablaData, fTablaAlerta, bg);
-                agregarDataCelda(tabla, valorOEmpty(m.getAsistencia1()), fTablaData, bg, Element.ALIGN_CENTER);
-                agregarDataCelda(tabla, valorOEmpty(m.getAsistencia2()), fTablaData, bg, Element.ALIGN_CENTER);
-                agregarDataCelda(tabla, valorOEmpty(m.getAsistencia3()), fTablaData, bg, Element.ALIGN_CENTER);
+                agregarDataCelda(tabla, valorOEmpty(m.getAsistencia1()), fTablaData, bg, Element.ALIGN_LEFT);
+                agregarDataCelda(tabla, valorOEmpty(m.getAsistencia2()), fTablaData, bg, Element.ALIGN_LEFT);
+                agregarDataCelda(tabla, valorOEmpty(m.getAsistencia3()), fTablaData, bg, Element.ALIGN_LEFT);
                 if (mostrarFinal) {
                     agregarCalifCelda(tabla, m.getCalificacionFinal(), fTablaData, fTablaAlerta, bg);
                 }
             }
             document.add(tabla);
 
-            // 5. Firma del Director + QR de verificación en pie
+            // 5. Firma del Director (nombre + imagen de firma desde configuración) + QR de verificación
             PdfPTable footer = new PdfPTable(new float[]{20f, 60f, 20f});
             footer.setWidthPercentage(96);
-            footer.setSpacingBefore(22);
+            footer.setSpacingBefore(18);
 
             PdfPCell cIzq = new PdfPCell();
             cIzq.setBorder(Rectangle.NO_BORDER);
@@ -183,16 +191,26 @@ public class BoletaPdfService {
             cCentro.setBorder(Rectangle.NO_BORDER);
             cCentro.setHorizontalAlignment(Element.ALIGN_CENTER);
             cCentro.setVerticalAlignment(Element.ALIGN_MIDDLE);
-            String nombreDirector = obtenerNombreDirector();
+
+            String nombreDirector = obtenerNombreDirector(cfgSistema);
+            Image firmaImg = cargarImagenFirmaDirector(cfgSistema);
+
             Paragraph pDir = new Paragraph(nombreDirector, fFirma);
             pDir.setAlignment(Element.ALIGN_CENTER);
-            pDir.setSpacingAfter(18);
+            pDir.setSpacingAfter(firmaImg != null ? 4f : 18f);
+            cCentro.addElement(pDir);
+
+            if (firmaImg != null) {
+                firmaImg.scaleToFit(135f, 42f);
+                firmaImg.setAlignment(Element.ALIGN_CENTER);
+                cCentro.addElement(firmaImg);
+            }
+
             Paragraph pLinea = new Paragraph("________________________________________", fFirma);
             pLinea.setAlignment(Element.ALIGN_CENTER);
             pLinea.setSpacingAfter(2);
             Paragraph pCargo = new Paragraph("EL DIRECTOR DEL PLANTEL", fFirma);
             pCargo.setAlignment(Element.ALIGN_CENTER);
-            cCentro.addElement(pDir);
             cCentro.addElement(pLinea);
             cCentro.addElement(pCargo);
             footer.addCell(cCentro);
@@ -203,7 +221,7 @@ public class BoletaPdfService {
             cQr.setVerticalAlignment(Element.ALIGN_MIDDLE);
             Image qrImg = generarImagenQr(boleta);
             if (qrImg != null) {
-                qrImg.scaleAbsolute(54, 54);
+                qrImg.scaleAbsolute(52, 52);
                 qrImg.setAlignment(Element.ALIGN_RIGHT);
                 cQr.addElement(qrImg);
             }
@@ -213,11 +231,12 @@ public class BoletaPdfService {
 
             Paragraph pLeyenda = new Paragraph(
                     "Documento informativo generado por el Portal Escolar " + plantel +
+                            "  |  Periodo: " + valorODefault(boleta.getPeriodo(), "Vigente") +
                             "  |  Corte SISEEMS: " + valorODefault(boleta.getFechaCorte(), "Vigente") +
                             (boleta.getPromedioGeneral() != null ? "  |  Promedio calculado: " + boleta.getPromedioGeneral() : ""),
                     fPie);
             pLeyenda.setAlignment(Element.ALIGN_CENTER);
-            pLeyenda.setSpacingBefore(8);
+            pLeyenda.setSpacingBefore(6);
             document.add(pLeyenda);
 
             document.close();
@@ -225,6 +244,115 @@ public class BoletaPdfService {
         } catch (Exception e) {
             throw new IllegalStateException("Error generando la boleta PDF: " + e.getMessage(), e);
         }
+    }
+
+    protected org.bson.Document obtenerDocumentoConfigSistema() {
+        if (mongoTemplate == null) return null;
+        try {
+            return mongoTemplate.findById("sistema", org.bson.Document.class, "configuracion");
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private String obtenerNombreDirector(org.bson.Document cfg) {
+        if (cfg != null) {
+            String dir = cfg.getString("nombre_director");
+            if (dir != null && !dir.isBlank()) {
+                return dir.trim().toUpperCase(Locale.ROOT);
+            }
+        }
+        return "JOSE MARTIN RODEA ZUÑIGA";
+    }
+
+    private Image cargarImagenFirmaDirector(org.bson.Document cfg) {
+        if (cfg == null) return null;
+        try {
+            String firmaB64 = cfg.getString("firma_director_base64");
+            if (firmaB64 != null && ImageOptimizer.esBase64Imagen(firmaB64)) {
+                byte[] bytes = ImageOptimizer.decodificarBase64Seguro(firmaB64);
+                if (bytes != null && bytes.length > 0) {
+                    return Image.getInstance(bytes);
+                }
+            }
+            String firmaUrl = cfg.getString("firma_director_url");
+            if (firmaUrl != null && !firmaUrl.isBlank()) {
+                if (ImageOptimizer.esBase64Imagen(firmaUrl)) {
+                    byte[] bytes = ImageOptimizer.decodificarBase64Seguro(firmaUrl);
+                    if (bytes != null && bytes.length > 0) {
+                        return Image.getInstance(bytes);
+                    }
+                }
+                String filename = firmaUrl.contains("/") ? firmaUrl.substring(firmaUrl.lastIndexOf('/') + 1) : firmaUrl;
+                int qIdx = filename.indexOf('?');
+                if (qIdx >= 0) filename = filename.substring(0, qIdx);
+                if (!filename.isBlank() && !filename.contains("..") && !filename.contains("\\")) {
+                    List<File> dirs = List.of(
+                            new File(ImageOptimizer.getUploadDir(), "logos"),
+                            new File("/app/uploads/logos"),
+                            new File(System.getProperty("user.dir"), "uploads/logos")
+                    );
+                    for (File dir : dirs) {
+                        if (!dir.exists()) continue;
+                        File canonicalDir = dir.getCanonicalFile();
+                        File target = new File(canonicalDir, filename).getCanonicalFile();
+                        if (target.getPath().startsWith(canonicalDir.getPath() + File.separator)
+                                && target.exists() && target.isFile() && target.length() > 0) {
+                            try (FileInputStream fis = new FileInputStream(target)) {
+                                return Image.getInstance(fis.readAllBytes());
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    public static String normalizarSemestreNumero(String semRaw) {
+        if (semRaw == null || semRaw.isBlank()) return "";
+        String norm = Normalizer.normalize(semRaw, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toUpperCase(Locale.ROOT)
+                .replace("°", "")
+                .trim();
+        if (norm.matches("^\\d+$")) return norm;
+        if (norm.contains("PRIMER")) return "1";
+        if (norm.contains("SEGUNDO")) return "2";
+        if (norm.contains("TERCER")) return "3";
+        if (norm.contains("CUARTO")) return "4";
+        if (norm.contains("QUINTO")) return "5";
+        if (norm.contains("SEXTO")) return "6";
+        if (norm.contains("SEPTIMO")) return "7";
+        if (norm.contains("OCTAVO")) return "8";
+        String soloDig = norm.replaceAll("[^0-9]", "");
+        return !soloDig.isEmpty() ? soloDig : semRaw.trim();
+    }
+
+    public static String formatearGrupo(String semestreNum, String grupoRaw) {
+        String g = grupoRaw != null ? grupoRaw.trim().toUpperCase(Locale.ROOT) : "";
+        if (g.isEmpty()) return "";
+        if (g.matches("^\\d+.*")) return g;
+        if (semestreNum != null && !semestreNum.isBlank()) {
+            return semestreNum.trim() + g;
+        }
+        return g;
+    }
+
+    public static String resolverGeneracion(String genRaw, String noControl) {
+        if (genRaw != null && !genRaw.isBlank()) {
+            return genRaw.trim();
+        }
+        if (noControl != null && noControl.trim().matches("^\\d{2}.*")) {
+            try {
+                int yy = Integer.parseInt(noControl.trim().substring(0, 2));
+                if (yy >= 18 && yy <= 40) {
+                    int ini = 2000 + yy;
+                    return ini + "-" + (ini + 3);
+                }
+            } catch (NumberFormatException ignored) {}
+        }
+        return "";
     }
 
     private void agregarLogoSep(Document document) {
@@ -258,24 +386,19 @@ public class BoletaPdfService {
         }
     }
 
-    private String obtenerNombreDirector() {
-        if (mongoTemplate != null) {
-            try {
-                org.bson.Document doc = mongoTemplate.findById("sistema", org.bson.Document.class, "configuracion");
-                if (doc != null) {
-                    String dir = doc.getString("nombre_director");
-                    if (dir != null && !dir.isBlank()) {
-                        return dir.trim().toUpperCase();
-                    }
-                }
-            } catch (Exception ignored) {}
-        }
-        return "JOSE MARTIN RODEA ZUÑIGA";
+    private PdfPCell celdaMeta(Phrase phrase) {
+        PdfPCell c = new PdfPCell(phrase);
+        c.setBorder(Rectangle.NO_BORDER);
+        c.setPaddingTop(1.2f);
+        c.setPaddingBottom(1.2f);
+        c.setPaddingLeft(2f);
+        c.setPaddingRight(2f);
+        return c;
     }
 
     private Paragraph lineaMeta(String etiqueta, String valor, Font fLabel, Font fVal) {
         Paragraph p = new Paragraph();
-        p.setLeading(11f);
+        p.setLeading(10.5f);
         p.add(new Phrase(etiqueta, fLabel));
         p.add(new Phrase(valor, fVal));
         return p;
@@ -306,7 +429,7 @@ public class BoletaPdfService {
     private void agregarCalifCelda(PdfPTable tabla, String texto, Font normal, Font alerta, Color bg) {
         String val = valorOEmpty(texto);
         boolean reprobada = esReprobatoria(val);
-        agregarDataCelda(tabla, val, reprobada ? alerta : normal, bg, Element.ALIGN_CENTER);
+        agregarDataCelda(tabla, val, reprobada ? alerta : normal, bg, Element.ALIGN_LEFT);
     }
 
     private boolean esReprobatoria(String val) {

@@ -223,6 +223,7 @@ public class PadrePortalController {
             alumnoDto.put("estatus", al.getEstatus());
             alumnoDto.put("colorSemaforo", al.getColor_semaforo() != null ? al.getColor_semaforo() : "Verde");
             alumnoDto.put("nombreTutor", al.getNombretutor());
+            alumnoDto.put("teltutor", al.getTeltutor());
             alumnoDto.put("fechaUltimaAsistencia", al.getFecha_ultima_asistencia());
         } else if (!boletas.isEmpty()) {
             BoletaSemestral b = boletas.get(0);
@@ -242,11 +243,11 @@ public class PadrePortalController {
                 .collect(Collectors.toList());
 
         List<Map<String, Object>> pases = consultarColeccionPorAlumno("pases_salida", "matricula", "id_alumno", nc,
-                List.of("folio_pase", "fecha", "hora_salida", "motivo", "estatus_vigencia", "autorizado_por", "es_grupal"));
+                List.of("_id", "folio_pase", "fecha", "hora_salida", "hora", "motivo", "estatus_vigencia", "autorizado_por", "es_grupal", "grado", "grupo", "especialidad"));
         List<Map<String, Object>> justificantes = consultarColeccionPorAlumno("justificantes", "id_alumno", "matricula", nc,
-                List.of("folio_justificante", "tipo_inasistencia", "fecha_inicio", "fecha_fin", "inasistencia_texto", "fecha_expedicion", "motivo_detalle"));
+                List.of("_id", "folio_justificante", "inasistencia_dia", "tipo_inasistencia", "fecha_inicio", "fecha_fin", "inasistencia_texto", "fecha_expedicion", "fecha_emision", "fecha", "motivo_detalle", "motivo", "grado", "grupo", "especialidad"));
         List<Map<String, Object>> incidencias = consultarColeccionPorAlumno("incidencias", "id_alumno", "matricula", nc,
-                List.of("folio_incidencia", "ciclo", "faltas_checklist", "descripcion_detallada", "fecha_registro"));
+                List.of("_id", "folio_incidencia", "ciclo", "faltas_checklist", "descripcion_detallada", "descripcion_hechos", "motivo", "observaciones", "compromisos_acuerdos", "sancion", "medida_formativa", "fecha", "fecha_registro", "grado", "grupo", "especialidad", "turno"));
 
         List<EventoCalendario> eventos = calendarioRepository.findAll().stream()
                 .sorted(Comparator.comparing((EventoCalendario e) -> e.getStart() != null ? e.getStart() : "").reversed())
@@ -255,6 +256,7 @@ public class PadrePortalController {
 
         Map<String, Object> resp = new LinkedHashMap<>();
         resp.put("alumno", alumnoDto);
+        resp.put("plantelConfig", obtenerConfigPlantelPublicaDocumentos());
         resp.put("boletas", boletas);
         resp.put("registrosDiarios", registros);
         resp.put("pases", pases);
@@ -262,6 +264,28 @@ public class PadrePortalController {
         resp.put("incidencias", incidencias);
         resp.put("eventosCalendario", eventos);
         return ResponseEntity.ok(resp);
+    }
+
+    private Map<String, Object> obtenerConfigPlantelPublicaDocumentos() {
+        Map<String, Object> cfg = new LinkedHashMap<>();
+        if (mongoTemplate != null) {
+            try {
+                Document doc = mongoTemplate.findById("sistema", Document.class, "configuracion");
+                if (doc != null) {
+                    for (String k : List.of("nombre_plantel", "nombre_oficial_plantel", "cct_escuela", "ciudad_plantel", "responsable_orientacion")) {
+                        if (doc.containsKey(k) && doc.get(k) != null) {
+                            cfg.put(k, doc.get(k));
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+        cfg.putIfAbsent("nombre_plantel", "CBTis 134");
+        cfg.putIfAbsent("nombre_oficial_plantel", "Centro de Bachillerato Tecnológico Industrial y de Servicios No. 134");
+        cfg.putIfAbsent("cct_escuela", "12DCT0001L");
+        cfg.putIfAbsent("ciudad_plantel", "Chilpancingo de los Bravo, Guerrero");
+        cfg.putIfAbsent("responsable_orientacion", "Orientación Educativa");
+        return cfg;
     }
 
     @GetMapping("/hijos/{ncontrol}/foto")
@@ -376,7 +400,8 @@ public class PadrePortalController {
                 Map<String, Object> item = new LinkedHashMap<>();
                 for (String c : camposPermitidos) {
                     if (doc.containsKey(c)) {
-                        item.put(c, doc.get(c));
+                        Object val = doc.get(c);
+                        item.put(c, "_id".equals(c) && val != null ? String.valueOf(val) : val);
                     }
                 }
                 salida.add(item);

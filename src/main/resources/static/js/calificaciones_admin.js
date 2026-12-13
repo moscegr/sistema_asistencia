@@ -371,6 +371,7 @@ async function abrirModalFormBoleta(id) {
         document.getElementById('crudSemestre').value = b.semestre || '';
         document.getElementById('crudGrupo').value = b.grupo || '';
         document.getElementById('crudTurno').value = b.turno || '';
+        document.getElementById('crudGeneracion').value = b.generacion || '';
         (b.materias && b.materias.length ? b.materias : [{}]).forEach(m => agregarFilaMateriaCrud(m));
         modal.show();
     } catch (err) {
@@ -399,6 +400,11 @@ async function autocompletarAlumnoCrud(silencioso = false) {
         document.getElementById('crudSemestre').value = al.semestre || '';
         document.getElementById('crudGrupo').value = al.grupo || '';
         document.getElementById('crudTurno').value = (al.turno || '').toUpperCase();
+        const genInput = document.getElementById('crudGeneracion');
+        if (genInput && !genInput.value && (al.ncontrol || nc).match(/^\d{2}/)) {
+            const yy = parseInt((al.ncontrol || nc).substring(0, 2), 10);
+            if (yy >= 18 && yy <= 40) genInput.value = `${2000 + yy}-${2003 + yy}`;
+        }
         if (st) {
             st.className = 'd-block mt-1 text-success fw-semibold';
             st.innerText = `Alumno encontrado: ${al.nombreCompleto}`;
@@ -416,6 +422,7 @@ function agregarFilaMateriaCrud(m) {
     const tbody = document.getElementById('tbodyMateriasCrud');
     const tr = document.createElement('tr');
     tr.innerHTML = `
+        <td><input type="text" class="form-control form-control-sm mat-clave" value="${escHtml(m.claveMateria || '')}" placeholder="Clave"></td>
         <td><input type="text" class="form-control form-control-sm mat-nombre" value="${escHtml(m.nombreAsignatura || '')}" required placeholder="Nombre de la asignatura"></td>
         <td><input type="text" class="form-control form-control-sm mat-docente" value="${escHtml(m.nombreDocente || '')}" placeholder="Docente"></td>
         <td><input type="text" class="form-control form-control-sm text-center mat-p1" value="${escHtml(m.parcial1 || '')}"></td>
@@ -435,6 +442,7 @@ async function guardarBoletaCrud(e) {
     e.preventDefault();
     const id = document.getElementById('crudBoletaId').value;
     const materias = Array.from(document.querySelectorAll('#tbodyMateriasCrud tr')).map(tr => ({
+        claveMateria: tr.querySelector('.mat-clave').value.trim(),
         nombreAsignatura: tr.querySelector('.mat-nombre').value.trim(),
         nombreDocente: tr.querySelector('.mat-docente').value.trim(),
         parcial1: tr.querySelector('.mat-p1').value.trim(),
@@ -460,6 +468,7 @@ async function guardarBoletaCrud(e) {
         semestre: document.getElementById('crudSemestre').value.trim(),
         grupo: document.getElementById('crudGrupo').value.trim().toUpperCase(),
         turno: document.getElementById('crudTurno').value.trim().toUpperCase(),
+        generacion: document.getElementById('crudGeneracion').value.trim(),
         materias
     };
 
