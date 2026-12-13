@@ -448,7 +448,8 @@ public class CalificacionAdminController {
     @GetMapping("/alumno/{noControl}/boleta.pdf")
     public ResponseEntity<byte[]> descargarBoletaPdf(
             @PathVariable String noControl,
-            @RequestParam(required = false) String periodo) {
+            @RequestParam(required = false) String periodo,
+            @RequestParam(required = false, defaultValue = "false") boolean inline) {
         if (noControl == null || noControl.isBlank()) {
             return ResponseEntity.badRequest().build();
         }
@@ -461,12 +462,20 @@ public class CalificacionAdminController {
             return ResponseEntity.notFound().build();
         }
 
-        byte[] pdf = boletaPdfService.generarBoletaPdf(boletaOpt.get());
         String ncClean = normalizarClave(boletaOpt.get().getNoControl());
+        Optional<Alumno> alOpt = alumnoRepository.findFirstByNcontrolOrMatricula(ncClean, ncClean);
+        if (alOpt.isEmpty()) {
+            String ncParam = normalizarClave(noControl);
+            if (!ncParam.equals(ncClean)) {
+                alOpt = alumnoRepository.findFirstByNcontrolOrMatricula(ncParam, ncParam);
+            }
+        }
+        byte[] pdf = boletaPdfService.generarBoletaPdf(boletaOpt.get(), alOpt.orElse(null));
         String cleanFile = "Boleta_" + ncClean + ".pdf";
+        String disp = (inline ? "inline" : "attachment") + "; filename=\"" + cleanFile + "\"";
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + cleanFile + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, disp)
                 .header(HttpHeaders.CACHE_CONTROL, "private, no-store, no-cache, must-revalidate")
                 .body(pdf);
     }

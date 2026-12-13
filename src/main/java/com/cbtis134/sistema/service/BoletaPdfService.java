@@ -1,6 +1,7 @@
 package com.cbtis134.sistema.service;
 
 import com.cbtis134.sistema.config.ImageOptimizer;
+import com.cbtis134.sistema.model.Alumno;
 import com.cbtis134.sistema.model.BoletaSemestral;
 import com.cbtis134.sistema.model.BoletaSemestral.MateriaCalificacion;
 import com.google.zxing.BarcodeFormat;
@@ -49,6 +50,10 @@ public class BoletaPdfService {
     private MongoTemplate mongoTemplate;
 
     public byte[] generarBoletaPdf(BoletaSemestral boleta) {
+        return generarBoletaPdf(boleta, null);
+    }
+
+    public byte[] generarBoletaPdf(BoletaSemestral boleta, Alumno alumnoRespaldo) {
         if (boleta == null) {
             throw new IllegalArgumentException("La boleta no puede ser nula.");
         }
@@ -97,9 +102,22 @@ public class BoletaPdfService {
             String cctCfg = cfgSistema != null ? cfgSistema.getString("cct_escuela") : null;
             String plantel = valorODefault(boleta.getPlantel(), valorODefault(plantelCfg, "CBTIS NO. 134"));
             String cct = valorODefault(boleta.getClvCentro(), valorODefault(cctCfg, "12DCT0001L"));
-            String semestreNum = normalizarSemestreNumero(boleta.getSemestre());
-            String grupoFmt = formatearGrupo(semestreNum, boleta.getGrupo());
-            String generacionFmt = resolverGeneracion(boleta.getGeneracion(), boleta.getNoControl());
+
+            String carreraRes = valorODefault(boleta.getCarrera(),
+                    alumnoRespaldo != null ? valorODefault(alumnoRespaldo.getEspecialidad(), "—") : "—");
+            String turnoRes = valorODefault(boleta.getTurno(),
+                    alumnoRespaldo != null ? valorODefault(alumnoRespaldo.getTurno(), "—") : "—");
+            String semFuente = valorODefault(boleta.getSemestre(),
+                    alumnoRespaldo != null ? valorOEmpty(alumnoRespaldo.getGrado()) : "");
+            String grupoFuente = valorODefault(boleta.getGrupo(),
+                    alumnoRespaldo != null ? valorOEmpty(alumnoRespaldo.getGrupo()) : "");
+            String ncRes = valorODefault(boleta.getNoControl(),
+                    alumnoRespaldo != null ? valorODefault(alumnoRespaldo.getNcontrol(), "—") : "—");
+            String nombreRes = valorODefault(boleta.getNombreCompleto(), construirNombreAlumno(alumnoRespaldo));
+
+            String semestreNum = normalizarSemestreNumero(semFuente);
+            String grupoFmt = formatearGrupo(semestreNum, grupoFuente);
+            String generacionFmt = resolverGeneracion(boleta.getGeneracion(), ncRes);
 
             PdfPTable meta = new PdfPTable(new float[]{60f, 40f});
             meta.setWidthPercentage(94);
@@ -110,20 +128,20 @@ public class BoletaPdfService {
             rowSub.setColspan(2);
             meta.addCell(rowSub);
 
-            PdfPCell rowCar = celdaMeta(lineaMeta("CARRERA: ", valorODefault(boleta.getCarrera(), "—"), fMetaLabel, fMetaVal));
+            PdfPCell rowCar = celdaMeta(lineaMeta("CARRERA: ", carreraRes, fMetaLabel, fMetaVal));
             rowCar.setColspan(2);
             meta.addCell(rowCar);
 
             meta.addCell(celdaMeta(lineaMeta("PLANTEL: ", plantel, fMetaLabel, fMetaVal)));
-            meta.addCell(celdaMeta(lineaMeta("TURNO: ", valorODefault(boleta.getTurno(), "—"), fMetaLabel, fMetaVal)));
+            meta.addCell(celdaMeta(lineaMeta("TURNO: ", turnoRes, fMetaLabel, fMetaVal)));
 
             meta.addCell(celdaMeta(lineaMeta("CLAVE DEL CENTRO DE TRABAJO: ", cct, fMetaLabel, fMetaVal)));
             meta.addCell(celdaMeta(lineaMeta("GRUPO: ", valorODefault(grupoFmt, "—"), fMetaLabel, fMetaVal)));
 
-            meta.addCell(celdaMeta(lineaMeta("NO. CONTROL: ", valorODefault(boleta.getNoControl(), "—"), fMetaLabel, fMetaVal)));
+            meta.addCell(celdaMeta(lineaMeta("NO. CONTROL: ", ncRes, fMetaLabel, fMetaVal)));
             meta.addCell(celdaMeta(lineaMeta("GENERACION: ", valorODefault(generacionFmt, "—"), fMetaLabel, fMetaVal)));
 
-            meta.addCell(celdaMeta(lineaMeta("NOMBRE: ", valorODefault(boleta.getNombreCompleto(), "—"), fMetaLabel, fMetaVal)));
+            meta.addCell(celdaMeta(lineaMeta("NOMBRE: ", valorODefault(nombreRes, "—"), fMetaLabel, fMetaVal)));
             meta.addCell(celdaMeta(lineaMeta("MODALIDAD: ", valorODefault(boleta.getModalidad(), "BT"), fMetaLabel, fMetaVal)));
 
             meta.addCell(celdaMeta(lineaMeta("SEMESTRE: ", valorODefault(semestreNum, "—"), fMetaLabel, fMetaVal)));
@@ -131,18 +149,23 @@ public class BoletaPdfService {
 
             document.add(meta);
 
-            // 4. Tabla de materias (fiel a SISEEMS)
-            boolean mostrarFinal = tieneColumnaFinal(boleta.getMaterias());
-            float[] widths = mostrarFinal
+            // 4. Tabla de materias (estructura unificada de 9 columnas; si SISEEMS no exportó clave, muestra "NO.")
+            List<MateriaCalificacion> materias = boleta.getMaterias();
+            boolean tieneClaves = tieneClavesMateria(materias);
+            float[] widths = tieneClaves
                     ? new float[]{16f, 40f, 6.2f, 6.2f, 6.2f, 6.2f, 6.2f, 6.2f, 6.8f}
-                    : new float[]{17f, 44f, 6.5f, 6.5f, 6.5f, 6.5f, 6.5f, 6.5f};
+                    : new float[]{5.5f, 50.5f, 6.2f, 6.2f, 6.2f, 6.2f, 6.2f, 6.2f, 6.8f};
 
             PdfPTable tabla = new PdfPTable(widths);
             tabla.setWidthPercentage(96);
             tabla.setHorizontalAlignment(Element.ALIGN_CENTER);
             tabla.setHeaderRows(1);
 
-            agregarHeaderCelda(tabla, "MATERIAS", fTablaHeader, Element.ALIGN_LEFT);
+            if (tieneClaves) {
+                agregarHeaderCelda(tabla, "MATERIAS", fTablaHeader, Element.ALIGN_LEFT);
+            } else {
+                agregarHeaderCelda(tabla, "NO.", fTablaHeader, Element.ALIGN_CENTER);
+            }
             agregarHeaderCelda(tabla, "ASIGNATURA/ MODULO", fTablaHeader, Element.ALIGN_LEFT);
             agregarHeaderCelda(tabla, "1ER. P.", fTablaHeader, Element.ALIGN_LEFT);
             agregarHeaderCelda(tabla, "2DO. P.", fTablaHeader, Element.ALIGN_LEFT);
@@ -150,31 +173,29 @@ public class BoletaPdfService {
             agregarHeaderCelda(tabla, "1ER. A.", fTablaHeader, Element.ALIGN_LEFT);
             agregarHeaderCelda(tabla, "2DO. A.", fTablaHeader, Element.ALIGN_LEFT);
             agregarHeaderCelda(tabla, "3ER. A.", fTablaHeader, Element.ALIGN_LEFT);
-            if (mostrarFinal) {
-                agregarHeaderCelda(tabla, "FINAL", fTablaHeader, Element.ALIGN_LEFT);
-            }
+            agregarHeaderCelda(tabla, "FINAL", fTablaHeader, Element.ALIGN_LEFT);
 
-            List<MateriaCalificacion> materias = boleta.getMaterias();
+            int numeroMateria = 0;
             for (int i = 0; i < materias.size(); i++) {
                 MateriaCalificacion m = materias.get(i);
                 Color bg = m.isEsModuloPadre()
                         ? COLOR_MODULO_PADRE
                         : (i % 2 == 1 ? COLOR_FILA_ZEBRA : Color.WHITE);
 
-                String colClave = valorOEmpty(m.getClaveMateria());
-                String colNombre = valorOEmpty(m.getNombreAsignatura());
-
-                agregarDataCelda(tabla, colClave, fTablaData, bg, Element.ALIGN_LEFT);
-                agregarDataCelda(tabla, colNombre, fTablaData, bg, Element.ALIGN_LEFT);
+                if (tieneClaves) {
+                    agregarDataCelda(tabla, valorODefault(m.getClaveMateria(), "—"), fTablaData, bg, Element.ALIGN_LEFT);
+                } else {
+                    String colNo = m.isEsModuloPadre() ? "MOD" : String.valueOf(++numeroMateria);
+                    agregarDataCelda(tabla, colNo, fTablaData, bg, Element.ALIGN_CENTER);
+                }
+                agregarDataCelda(tabla, valorOEmpty(m.getNombreAsignatura()), fTablaData, bg, Element.ALIGN_LEFT);
                 agregarCalifCelda(tabla, m.getParcial1(), fTablaData, fTablaAlerta, bg);
                 agregarCalifCelda(tabla, m.getParcial2(), fTablaData, fTablaAlerta, bg);
                 agregarCalifCelda(tabla, m.getParcial3(), fTablaData, fTablaAlerta, bg);
                 agregarDataCelda(tabla, valorOEmpty(m.getAsistencia1()), fTablaData, bg, Element.ALIGN_LEFT);
                 agregarDataCelda(tabla, valorOEmpty(m.getAsistencia2()), fTablaData, bg, Element.ALIGN_LEFT);
                 agregarDataCelda(tabla, valorOEmpty(m.getAsistencia3()), fTablaData, bg, Element.ALIGN_LEFT);
-                if (mostrarFinal) {
-                    agregarCalifCelda(tabla, m.getCalificacionFinal(), fTablaData, fTablaAlerta, bg);
-                }
+                agregarCalifCelda(tabla, m.getCalificacionFinal(), fTablaData, fTablaAlerta, bg);
             }
             document.add(tabla);
 
@@ -434,7 +455,7 @@ public class BoletaPdfService {
 
     private boolean esReprobatoria(String val) {
         if (val.isEmpty()) return false;
-        if ("NA".equalsIgnoreCase(val) || "NP".equalsIgnoreCase(val)) return true;
+        if ("NA".equalsIgnoreCase(val) || "NP".equalsIgnoreCase(val) || "NAC".equalsIgnoreCase(val)) return true;
         try {
             return Double.parseDouble(val.replace(",", ".")) < 6.0;
         } catch (NumberFormatException e) {
@@ -442,9 +463,18 @@ public class BoletaPdfService {
         }
     }
 
-    private boolean tieneColumnaFinal(List<MateriaCalificacion> materias) {
+    private boolean tieneClavesMateria(List<MateriaCalificacion> materias) {
         if (materias == null) return false;
-        return materias.stream().anyMatch(m -> !vacio(m.getCalificacionFinal()));
+        return materias.stream().anyMatch(m -> !vacio(m.getClaveMateria()));
+    }
+
+    private String construirNombreAlumno(Alumno al) {
+        if (al == null) return "";
+        String nom = valorOEmpty(al.getNombre());
+        String pat = valorODefault(al.getPrimerApellido(), valorOEmpty(al.getApepat()));
+        String mat = valorODefault(al.getSegundoApellido(), valorOEmpty(al.getApemat()));
+        String apellidos = (pat + " " + mat).trim();
+        return (apellidos.isEmpty() ? nom : (apellidos + " " + nom)).replaceAll("\\s+", " ").trim().toUpperCase(Locale.ROOT);
     }
 
     private boolean vacio(String s) {

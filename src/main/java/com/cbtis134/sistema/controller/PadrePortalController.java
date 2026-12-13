@@ -324,6 +324,7 @@ public class PadrePortalController {
     public ResponseEntity<byte[]> descargarBoletaPdf(
             @PathVariable String ncontrol,
             @RequestParam(required = false) String periodo,
+            @RequestParam(required = false, defaultValue = "false") boolean inline,
             Authentication auth) {
         PadreFamilia padre = obtenerPadreAutenticado(auth);
         padreService.verificarPertenenciaHijo(padre, ncontrol);
@@ -339,11 +340,16 @@ public class PadrePortalController {
             return ResponseEntity.notFound().build();
         }
 
-        byte[] pdf = boletaPdfService.generarBoletaPdf(boletaOpt.get());
-        String cleanFile = "Boleta_" + nc.replaceAll("[^A-Z0-9_-]", "") + ".pdf";
+        byte[] pdf = boletaPdfService.generarBoletaPdf(boletaOpt.get(), alOpt.orElse(null));
+        String ncClean = CalificacionAdminController.normalizarClave(boletaOpt.get().getNoControl());
+        if (ncClean.isEmpty()) {
+            ncClean = nc;
+        }
+        String cleanFile = "Boleta_" + ncClean.replaceAll("[^A-Z0-9_-]", "") + ".pdf";
+        String disp = (inline ? "inline" : "attachment") + "; filename=\"" + cleanFile + "\"";
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + cleanFile + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, disp)
                 .header(HttpHeaders.CACHE_CONTROL, "private, no-store, no-cache, must-revalidate")
                 .body(pdf);
     }

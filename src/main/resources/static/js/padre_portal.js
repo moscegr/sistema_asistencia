@@ -168,10 +168,12 @@ function renderizarTabBoleta() {
     }
 
     const b = boletas[periodoBoletaIdx] || boletas[0];
-    const urlPdf = `/api/padre/hijos/${encodeURIComponent(b.noControl)}/boleta.pdf?periodo=${encodeURIComponent(b.periodo)}`;
+    const ncRuta = hijoSeleccionado || b.noControl;
+    const urlPdf = `/api/padre/hijos/${encodeURIComponent(ncRuta)}/boleta.pdf?periodo=${encodeURIComponent(b.periodo)}`;
+    const urlPdfInline = `${urlPdf}&inline=true`;
     if (btnTop) {
         btnTop.classList.remove('d-none');
-        btnTop.onclick = () => window.open(urlPdf, '_blank');
+        btnTop.onclick = () => window.open(urlPdfInline, '_blank');
     }
 
     const opts = boletas.map((item, i) =>
@@ -211,6 +213,9 @@ function renderizarTabBoleta() {
                 <span class="badge ${b.materiasReprobadas > 0 ? 'bg-danger' : 'bg-success'} py-2 px-3">
                     ${b.materiasReprobadas > 0 ? `${b.materiasReprobadas} materia(s) con alerta` : 'Sin materias reprobadas'}
                 </span>
+                <a href="${esc(urlPdfInline)}" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill px-3 btn-mobile-full">
+                    <i class="bi bi-printer-fill me-1"></i>Ver / Imprimir
+                </a>
                 <a href="${esc(urlPdf)}" target="_blank" class="btn btn-sm btn-danger rounded-pill px-3 btn-mobile-full">
                     <i class="bi bi-file-earmark-pdf-fill me-1"></i>Descargar Boleta PDF
                 </a>

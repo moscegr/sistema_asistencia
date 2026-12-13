@@ -688,4 +688,73 @@ class PadreYCalificacionesTests {
         assertEquals("3", detalle.get(0).get("grado"));
         assertEquals("A", detalle.get(0).get("grupo"));
     }
+
+    @Test
+    void testBoletaPdfColumnaMateriasYParidadYParserClaveAsignatura() throws Exception {
+        // 1. Parser reconoce CLAVE_ASIGNATURA
+        byte[] xlsxBytes;
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet s = wb.createSheet("Calificaciones");
+            Row h = s.createRow(0);
+            h.createCell(0).setCellValue("PERIODO");
+            h.createCell(1).setCellValue("NO_CONTROL");
+            h.createCell(2).setCellValue("CLAVE_ASIGNATURA");
+            h.createCell(3).setCellValue("NOMBRE_ASIGNATURA");
+            h.createCell(4).setCellValue("PERIODO_1");
+
+            Row r = s.createRow(1);
+            r.createCell(0).setCellValue("SEMESTRAL 1 - 2026");
+            r.createCell(1).setCellValue("26312051340551");
+            r.createCell(2).setCellValue("30531-0007-23FE");
+            r.createCell(3).setCellValue("CULTURA DIGITAL I");
+            r.createCell(4).setCellValue(9);
+            wb.write(out);
+            xlsxBytes = out.toByteArray();
+        }
+        SabanaSiseemsParserService parser = new SabanaSiseemsParserService();
+        ResultadoParseo parsed = parser.parsear(new ByteArrayInputStream(xlsxBytes), "con_clave.xlsx", null);
+        assertEquals("30531-0007-23FE", parsed.getBoletas().get(0).getMaterias().get(0).getClaveMateria());
+
+        // 2. Boleta sin claves (formato estándar de sábana SISEEMS): usa columna NO. con numeración 1, 2 y respaldo de Alumno
+        BoletaSemestral sinClave = new BoletaSemestral();
+        sinClave.setNoControl("26312051340551");
+        sinClave.setPeriodo("SEMESTRAL 1 - 2026");
+        sinClave.setFechaCorte("13/12/2026 22:41");
+        MateriaCalificacion m1 = new MateriaCalificacion();
+        m1.setNombreAsignatura("Ciencias Sociales I");
+        m1.setParcial1("8");
+        MateriaCalificacion m2 = new MateriaCalificacion();
+        m2.setNombreAsignatura("Formacion socioemocional I");
+        m2.setParcial1("NAC");
+        sinClave.setMaterias(List.of(m1, m2));
+
+        Alumno al = new Alumno();
+        al.setNcontrol("26312051340551");
+        al.setNombre("NICOLAS");
+        al.setApepat("BAYLON");
+        al.setApemat("SANDOVAL");
+        al.setEspecialidad("COMPONENTE BASICO");
+        al.setGrado("1");
+        al.setGrupo("A");
+        al.setTurno("VESPERTINO");
+
+        BoletaPdfService pdfService = new BoletaPdfService();
+        byte[] pdfSinClave = pdfService.generarBoletaPdf(sinClave, al);
+        assertEquals("%PDF-", new String(pdfSinClave, 0, 5, StandardCharsets.US_ASCII));
+        try (com.lowagie.text.pdf.PdfReader reader = new com.lowagie.text.pdf.PdfReader(pdfSinClave)) {
+            String texto = new com.lowagie.text.pdf.parser.PdfTextExtractor(reader).getTextFromPage(1);
+            assertTrue(texto.contains("NO."));
+            assertTrue(texto.contains("BAYLON SANDOVAL NICOLAS"));
+            assertTrue(texto.contains("Ciencias Sociales I"));
+        }
+
+        // 3. Boleta con claves: muestra encabezado MATERIAS y la clave registrada
+        m1.setClaveMateria("30531-0007-23FE");
+        byte[] pdfConClave = pdfService.generarBoletaPdf(sinClave, al);
+        try (com.lowagie.text.pdf.PdfReader reader = new com.lowagie.text.pdf.PdfReader(pdfConClave)) {
+            String texto = new com.lowagie.text.pdf.parser.PdfTextExtractor(reader).getTextFromPage(1);
+            assertTrue(texto.contains("MATERIAS"));
+            assertTrue(texto.contains("30531-0007-23FE"));
+        }
+    }
 }

@@ -329,7 +329,7 @@ public class SabanaSiseemsParserService {
                 case "PATERNO", "APELLIDOPATERNO", "PRIMERAPELLIDO" -> map.putIfAbsent("paterno", idx);
                 case "MATERNO", "APELLIDOMATERNO", "SEGUNDOAPELLIDO" -> map.putIfAbsent("materno", idx);
                 case "CURP" -> map.putIfAbsent("curp", idx);
-                case "CLAVE", "CLAVEMATERIA", "MATERIAS" -> map.putIfAbsent("claveMateria", idx);
+                case "CLAVE", "CLAVEMATERIA", "CLAVEASIGNATURA", "CVEMATERIA", "CVEASIGNATURA", "CODIGOMATERIA", "IDMATERIA", "MATERIAS" -> map.putIfAbsent("claveMateria", idx);
                 case "NOMBREASIGNATURA", "ASIGNATURA", "MATERIA", "ASIGNATURAMODULO" -> map.putIfAbsent("asignatura", idx);
                 case "NOMBREDOCENTE", "DOCENTE" -> map.putIfAbsent("docente", idx);
                 case "RFCDOCENTE", "RFC" -> map.putIfAbsent("rfcDocente", idx);
