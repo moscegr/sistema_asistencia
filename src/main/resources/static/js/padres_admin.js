@@ -56,15 +56,41 @@ async function cargarPadres() {
         }
 
         tbody.innerHTML = padresListaCache.map(p => {
-            const hijosLista = Array.isArray(p.hijosNcontrol) ? p.hijosNcontrol : [];
-            const hijosHtml = hijosLista.length
-                ? `<button type="button" class="btn btn-link p-0 text-decoration-none text-start" onclick="abrirModalHijosPadre('${escP(p.id)}')" title="Ver datos de hijos, vincular o desvincular">
-                        ${hijosLista.map(h => `<span class="badge bg-light text-dark border me-1 mb-1">${escP(h)}</span>`).join('')}
-                        <span class="badge bg-secondary-subtle text-dark border ms-1"><i class="bi bi-eye me-1"></i>Ver (${hijosLista.length})</span>
-                   </button>`
-                : `<button type="button" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2" onclick="abrirModalHijosPadre('${escP(p.id)}')" title="Buscar y vincular alumno">
+            const hijosDetalle = Array.isArray(p.hijosDetalle) && p.hijosDetalle.length
+                ? p.hijosDetalle
+                : (Array.isArray(p.hijosNcontrol) ? p.hijosNcontrol.map(nc => ({ ncontrol: nc, encontrado: false })) : []);
+
+            let hijosHtml;
+            if (hijosDetalle.length) {
+                const visibles = hijosDetalle.slice(0, 2).map(h => {
+                    const etiquetaGrupo = [h.grado ? `${escP(h.grado)}°` : '', h.grupo ? escP(h.grupo) : ''].filter(Boolean).join(' ');
+                    const textoPrincipal = h.encontrado && h.nombreCompleto
+                        ? escP(h.nombreCompleto)
+                        : `No. Control ${escP(h.ncontrol)}`;
+                    return `
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="fw-semibold text-dark small">${textoPrincipal}</span>
+                            ${etiquetaGrupo ? `<span class="badge bg-light text-secondary border">${etiquetaGrupo}</span>` : ''}
+                        </div>`;
+                }).join('');
+                const extra = hijosDetalle.length > 2
+                    ? `<div class="small text-muted mt-1">+${hijosDetalle.length - 2} alumno(s) más</div>`
+                    : '';
+                hijosHtml = `
+                    <button type="button" class="btn btn-sm btn-hijos-cell text-start px-2 py-1 d-inline-flex align-items-center gap-2"
+                            onclick="abrirModalHijosPadre('${escP(p.id)}')"
+                            title="Clic para ver ficha completa, agregar o eliminar hijos">
+                        <div>${visibles}${extra}</div>
+                        <i class="bi bi-chevron-right text-guinda small"></i>
+                    </button>`;
+            } else {
+                hijosHtml = `
+                    <button type="button" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2"
+                            onclick="abrirModalHijosPadre('${escP(p.id)}')"
+                            title="Buscar y vincular alumno">
                         <i class="bi bi-person-plus me-1"></i>Vincular hijo
-                   </button>`;
+                    </button>`;
+            }
 
             return `
                 <tr>
@@ -79,9 +105,6 @@ async function cargarPadres() {
                         <div class="d-flex justify-content-center gap-1 flex-wrap">
                             <button class="btn btn-sm btn-outline-secondary rounded-pill" onclick="abrirModalFormPadre('${escP(p.id)}')" title="Editar cuenta y contraseña">
                                 <i class="bi bi-pencil-fill"></i>
-                            </button>
-                            <button class="btn btn-sm btn-outline-primary rounded-pill" onclick="abrirModalHijosPadre('${escP(p.id)}')" title="Hijos vinculados (ver, agregar o eliminar)">
-                                <i class="bi bi-people-fill"></i>
                             </button>
                             <button class="btn btn-sm ${p.activo ? 'btn-outline-warning text-dark' : 'btn-outline-success'} rounded-pill" onclick="toggleEstatus('${escP(p.id)}', ${!p.activo})">
                                 ${p.activo ? 'Desactivar' : 'Activar'}

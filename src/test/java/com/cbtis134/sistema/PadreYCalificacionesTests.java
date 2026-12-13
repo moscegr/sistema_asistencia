@@ -675,5 +675,17 @@ class PadreYCalificacionesTests {
         padreService.sincronizarAlumnoHaciaTutor(al1, "7478887766");
         assertFalse(padre.getHijosNcontrol().contains("23312051340010"));
         assertTrue(otroTutor.getHijosNcontrol().contains("23312051340010"));
+
+        // 6. listar() enriquece hijosDetalle con nombre completo, grado y grupo, y filtra por nombre del hijo
+        Mockito.when(padreRepo.findAll()).thenReturn(List.of(padre));
+        padre.setHijosNcontrol(new java.util.ArrayList<>(List.of("23312051340010")));
+        List<Map<String, Object>> listadoPorHijo = controller.listar("SOFIA MENDOZA");
+        assertEquals(1, listadoPorHijo.size());
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> detalle = (List<Map<String, Object>>) listadoPorHijo.get(0).get("hijosDetalle");
+        assertNotNull(detalle);
+        assertEquals("SOFIA MENDOZA LUNA", detalle.get(0).get("nombreCompleto"));
+        assertEquals("3", detalle.get(0).get("grado"));
+        assertEquals("A", detalle.get(0).get("grupo"));
     }
 }

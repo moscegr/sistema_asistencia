@@ -15,6 +15,16 @@
         .btn-guinda:hover { background-color: #5a1428; color: #fff; }
         .card-custom { border: none; border-radius: 15px; }
         #page-content-wrapper { flex: 1 1 auto; width: 100%; min-width: 0; overflow-x: hidden; }
+        .btn-hijos-cell {
+            border: 1px solid #e6dde0;
+            background-color: #fcfafb;
+            border-radius: 10px;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+        .btn-hijos-cell:hover {
+            background-color: #f6eef1;
+            border-color: var(--guinda);
+        }
     </style>
 </head>
 <body class="bg-light">
@@ -28,8 +38,8 @@
             <div class="card card-custom shadow-sm p-3 mb-4" style="border-top: 4px solid #7b1b37;">
                 <div class="row g-2 align-items-center">
                     <div class="col-md-6">
-                        <label class="form-label small fw-bold mb-1">Buscar tutor o número de control vinculado</label>
-                        <input type="text" id="buscarPadre" class="form-control" placeholder="Teléfono, nombre o No. de Control...">
+                        <label class="form-label small fw-bold mb-1">Buscar tutor o alumno vinculado</label>
+                        <input type="text" id="buscarPadre" class="form-control" placeholder="Teléfono, nombre del tutor, alumno o No. de Control...">
                     </div>
                     <div class="col-md-6 d-flex justify-content-md-end align-items-center gap-2 flex-wrap pt-md-3">
                         <span class="badge bg-light text-dark border px-3 py-2">Total cuentas: <b id="cntPadres">0</b></span>

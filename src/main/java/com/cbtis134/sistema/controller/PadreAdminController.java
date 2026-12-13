@@ -41,17 +41,45 @@ public class PadreAdminController {
     }
 
     @GetMapping
-    public List<PadreFamilia> listar(@RequestParam(required = false) String q) {
+    public List<Map<String, Object>> listar(@RequestParam(required = false) String q) {
         List<PadreFamilia> todos = padreRepository.findAll();
-        if (q == null || q.isBlank()) {
-            return todos;
+        String qLower = (q != null && !q.isBlank()) ? q.trim().toLowerCase(Locale.ROOT) : null;
+        Map<String, Optional<Alumno>> cacheAlumnos = new HashMap<>();
+        List<Map<String, Object>> resultado = new ArrayList<>();
+
+        for (PadreFamilia p : todos) {
+            List<Map<String, Object>> hijosDetalle = new ArrayList<>();
+            StringBuilder hijosNombres = new StringBuilder();
+            for (String nc : p.getHijosNcontrol()) {
+                if (nc == null || nc.isBlank()) continue;
+                String keyNc = nc.trim().toUpperCase(Locale.ROOT);
+                Optional<Alumno> alOpt = cacheAlumnos.computeIfAbsent(keyNc, padreService::buscarAlumnoPorNcontrol);
+                Map<String, Object> detalle = construirDetalleHijo(nc, alOpt);
+                hijosDetalle.add(detalle);
+                hijosNombres.append(' ').append(safe(Objects.toString(detalle.get("nombreCompleto"), "")));
+            }
+
+            if (qLower != null) {
+                String hijosNc = String.join(" ", p.getHijosNcontrol());
+                String txt = (safe(p.getTelefono()) + " " + safe(p.getNombre()) + " " + hijosNc + hijosNombres)
+                        .toLowerCase(Locale.ROOT);
+                if (!txt.contains(qLower)) {
+                    continue;
+                }
+            }
+
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", p.getId());
+            item.put("telefono", p.getTelefono());
+            item.put("nombre", p.getNombre());
+            item.put("activo", p.isActivo());
+            item.put("hijosNcontrol", p.getHijosNcontrol());
+            item.put("hijosDetalle", hijosDetalle);
+            item.put("fechaRegistro", p.getFechaRegistro());
+            item.put("ultimoAcceso", p.getUltimoAcceso());
+            resultado.add(item);
         }
-        String qLower = q.trim().toLowerCase(Locale.ROOT);
-        return todos.stream().filter(p -> {
-            String hijos = String.join(" ", p.getHijosNcontrol());
-            String txt = (safe(p.getTelefono()) + " " + safe(p.getNombre()) + " " + hijos).toLowerCase(Locale.ROOT);
-            return txt.contains(qLower);
-        }).collect(Collectors.toList());
+        return resultado;
     }
 
     @PatchMapping("/{id}/estatus")
@@ -86,38 +114,41 @@ public class PadreAdminController {
         List<Map<String, Object>> hijos = new ArrayList<>();
         for (String nc : padre.getHijosNcontrol()) {
             if (nc == null || nc.isBlank()) continue;
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("ncontrol", nc);
-            Optional<Alumno> alOpt = padreService.buscarAlumnoPorNcontrol(nc);
-            if (alOpt.isPresent()) {
-                Alumno al = alOpt.get();
-                item.put("encontrado", true);
-                String nombreCompleto = String.join(" ",
-                        Arrays.stream(new String[]{
-                                al.getNombre(),
-                                al.getPrimerApellido() != null ? al.getPrimerApellido() : al.getApepat(),
-                                al.getSegundoApellido() != null ? al.getSegundoApellido() : al.getApemat()
-                        })
-                        .filter(s -> s != null && !s.isBlank())
-                        .map(String::trim)
-                        .toList());
-                item.put("nombreCompleto", nombreCompleto);
-                item.put("curp", safe(al.getCurp()));
-                item.put("especialidad", safe(al.getEspecialidad()));
-                item.put("grado", safe(al.getGrado()));
-                item.put("grupo", safe(al.getGrupo()));
-                item.put("turno", safe(al.getTurno()));
-                item.put("estatus", safe(al.getEstatus()));
-                item.put("nombretutor", safe(al.getNombretutor()));
-                item.put("teltutor", safe(al.getTeltutor()));
-                item.put("fotoUrl", safe(al.getFotoUrl()));
-            } else {
-                item.put("encontrado", false);
-                item.put("nombreCompleto", "Alumno no localizado en catálogo");
-            }
-            hijos.add(item);
+            hijos.add(construirDetalleHijo(nc, padreService.buscarAlumnoPorNcontrol(nc)));
         }
         return ResponseEntity.ok(Map.of("padre", padre, "hijos", hijos));
+    }
+
+    private Map<String, Object> construirDetalleHijo(String nc, Optional<Alumno> alOpt) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("ncontrol", nc);
+        if (alOpt != null && alOpt.isPresent()) {
+            Alumno al = alOpt.get();
+            item.put("encontrado", true);
+            String nombreCompleto = String.join(" ",
+                    Arrays.stream(new String[]{
+                            al.getNombre(),
+                            al.getPrimerApellido() != null ? al.getPrimerApellido() : al.getApepat(),
+                            al.getSegundoApellido() != null ? al.getSegundoApellido() : al.getApemat()
+                    })
+                    .filter(s -> s != null && !s.isBlank())
+                    .map(String::trim)
+                    .toList());
+            item.put("nombreCompleto", nombreCompleto);
+            item.put("curp", safe(al.getCurp()));
+            item.put("especialidad", safe(al.getEspecialidad()));
+            item.put("grado", safe(al.getGrado()));
+            item.put("grupo", safe(al.getGrupo()));
+            item.put("turno", safe(al.getTurno()));
+            item.put("estatus", safe(al.getEstatus()));
+            item.put("nombretutor", safe(al.getNombretutor()));
+            item.put("teltutor", safe(al.getTeltutor()));
+            item.put("fotoUrl", safe(al.getFotoUrl()));
+        } else {
+            item.put("encontrado", false);
+            item.put("nombreCompleto", "Alumno no localizado en catálogo");
+        }
+        return item;
     }
 
     @PostMapping("/{id}/vincular")
