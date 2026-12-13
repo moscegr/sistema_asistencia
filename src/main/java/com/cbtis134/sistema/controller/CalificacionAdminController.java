@@ -77,9 +77,12 @@ public class CalificacionAdminController {
         public final String nombreCompleto;
         public final String grado;
         public final String grupo;
+        public final String especialidad;
+        public final String turno;
 
         public AlumnoIndexEntry(String id, String ncontrol, String matricula, String curp,
-                                String nombreCompleto, String grado, String grupo) {
+                                String nombreCompleto, String grado, String grupo,
+                                String especialidad, String turno) {
             this.id = id;
             this.ncontrol = ncontrol;
             this.matricula = matricula;
@@ -87,6 +90,8 @@ public class CalificacionAdminController {
             this.nombreCompleto = nombreCompleto;
             this.grado = grado;
             this.grupo = grupo;
+            this.especialidad = especialidad;
+            this.turno = turno;
         }
     }
 
@@ -466,6 +471,34 @@ public class CalificacionAdminController {
                 .body(pdf);
     }
 
+    @GetMapping("/buscar-alumno/{noControl}")
+    public ResponseEntity<?> buscarAlumnoParaBoleta(@PathVariable String noControl) {
+        if (!noVacio(noControl)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Número de control requerido."));
+        }
+        String nc = normalizarClave(noControl);
+        String ncSinCeros = nc.replaceFirst("^0+(?!$)", "");
+        IndiceAlumnos indice = construirIndiceAlumnos();
+        AlumnoIndexEntry match = indice.porNcontrol.get(nc);
+        if (match == null && !ncSinCeros.isEmpty()) {
+            match = indice.porNcontrol.get(ncSinCeros);
+        }
+        if (match == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("encontrado", false, "error", "No se encontró el número de control en Alumnos."));
+        }
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("encontrado", true);
+        resp.put("ncontrol", match.ncontrol);
+        resp.put("nombreCompleto", match.nombreCompleto);
+        resp.put("curp", match.curp);
+        resp.put("carrera", match.especialidad);
+        resp.put("semestre", match.grado);
+        resp.put("grupo", match.grupo);
+        resp.put("turno", match.turno);
+        return ResponseEntity.ok(resp);
+    }
+
     // ─── CRUD de Boletas Individuales y Eliminación Masiva ───────────────────────
 
     @GetMapping("/{id}")
@@ -508,6 +541,14 @@ public class CalificacionAdminController {
 
         IndiceAlumnos indice = construirIndiceAlumnos();
         AlumnoIndexEntry match = emparejarBoletaConIndice(payload, indice, false);
+        if (match != null) {
+            if (!noVacio(payload.getNombreCompleto())) payload.setNombreCompleto(match.nombreCompleto);
+            if (!noVacio(payload.getCurp())) payload.setCurp(match.curp);
+            if (!noVacio(payload.getCarrera())) payload.setCarrera(match.especialidad);
+            if (!noVacio(payload.getSemestre())) payload.setSemestre(match.grado);
+            if (!noVacio(payload.getGrupo())) payload.setGrupo(match.grupo);
+            if (!noVacio(payload.getTurno())) payload.setTurno(match.turno);
+        }
         BoletaSemestral guardada = boletaRepository.save(payload);
         actualizarPromedioAlumno(match, guardada.getPromedioGeneral());
         return ResponseEntity.status(HttpStatus.CREATED).body(guardada);
@@ -615,8 +656,10 @@ public class CalificacionAdminController {
                     String nom = construirNombreDesdeDoc(doc);
                     String grado = doc.get("grado") != null ? String.valueOf(doc.get("grado")).trim() : "";
                     String grupo = doc.get("grupo") != null ? String.valueOf(doc.get("grupo")).trim().toUpperCase(Locale.ROOT) : "";
+                    String esp = doc.get("especialidad") != null ? String.valueOf(doc.get("especialidad")).trim() : "";
+                    String turno = doc.get("turno") != null ? String.valueOf(doc.get("turno")).trim().toUpperCase(Locale.ROOT) : "";
 
-                    AlumnoIndexEntry entry = new AlumnoIndexEntry(id, nc, mat, curp, nom, grado, grupo);
+                    AlumnoIndexEntry entry = new AlumnoIndexEntry(id, nc, mat, curp, nom, grado, grupo, esp, turno);
                     registrarEnIndice(indice, entry);
                 }
                 if (!indice.todos.isEmpty()) {
@@ -631,9 +674,14 @@ public class CalificacionAdminController {
             if (nc.isEmpty()) nc = mat;
             if (mat.isEmpty()) mat = nc;
             String curp = normalizarClave(al.getCurp());
-            String nom = ((safe(al.getNombre()) + " " + safe(al.getPrimerApellido()) + " " + safe(al.getSegundoApellido()))
-                    .replaceAll("\\s+", " ").trim()).toUpperCase(Locale.ROOT);
-            AlumnoIndexEntry entry = new AlumnoIndexEntry(al.getId(), nc, mat, curp, nom, safe(al.getGrado()), safe(al.getGrupo()));
+            String nom = construirNombreDesdeAlumno(al);
+            AlumnoIndexEntry entry = new AlumnoIndexEntry(
+                    al.getId(), nc, mat, curp, nom,
+                    safe(al.getGrado()),
+                    safe(al.getGrupo()).toUpperCase(Locale.ROOT),
+                    safe(al.getEspecialidad()),
+                    safe(al.getTurno()).toUpperCase(Locale.ROOT)
+            );
             registrarEnIndice(indice, entry);
         }
         return indice;
@@ -744,7 +792,18 @@ public class CalificacionAdminController {
         String nom = safe(doc.getString("nombre"));
         String pat = doc.getString("apepat") != null ? doc.getString("apepat") : safe(doc.getString("primerApellido"));
         String mat = doc.getString("apemat") != null ? doc.getString("apemat") : safe(doc.getString("segundoApellido"));
-        return (nom + " " + safe(pat) + " " + safe(mat)).replaceAll("\\s+", " ").trim().toUpperCase(Locale.ROOT);
+        String apellidos = (safe(pat) + " " + safe(mat)).trim();
+        String full = apellidos.isEmpty() ? nom : (apellidos + " " + nom);
+        return full.replaceAll("\\s+", " ").trim().toUpperCase(Locale.ROOT);
+    }
+
+    private String construirNombreDesdeAlumno(Alumno al) {
+        String nom = safe(al.getNombre());
+        String pat = safe(al.getPrimerApellido());
+        String mat = safe(al.getSegundoApellido());
+        String apellidos = (pat + " " + mat).trim();
+        String full = apellidos.isEmpty() ? nom : (apellidos + " " + nom);
+        return full.replaceAll("\\s+", " ").trim().toUpperCase(Locale.ROOT);
     }
 
     public static String normalizarClave(String raw) {

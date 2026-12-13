@@ -1,4 +1,5 @@
 let timerCalif = null;
+let timerBuscarCrud = null;
 let paginaActual = 1;
 let totalPaginas = 1;
 let esAdminCalif = false;
@@ -32,7 +33,29 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btnConfirmarImportacion')?.addEventListener('click', confirmarImportacionSabana);
     document.getElementById('btnVerHistorial')?.addEventListener('click', cargarHistorial);
     document.getElementById('btnNuevaBoleta')?.addEventListener('click', () => abrirModalFormBoleta(null));
-    document.getElementById('btnBuscarAlumnoCrud')?.addEventListener('click', autocompletarAlumnoCrud);
+    document.getElementById('btnBuscarAlumnoCrud')?.addEventListener('click', () => autocompletarAlumnoCrud(false));
+    document.getElementById('crudNoControl')?.addEventListener('input', () => {
+        if (timerBuscarCrud) clearTimeout(timerBuscarCrud);
+        const val = (document.getElementById('crudNoControl')?.value || '').trim();
+        if (val.length >= 8) {
+            timerBuscarCrud = setTimeout(() => autocompletarAlumnoCrud(true), 350);
+        } else {
+            const st = document.getElementById('estadoBusquedaAlumnoCrud');
+            if (st) st.innerText = '';
+        }
+    });
+    document.getElementById('crudNoControl')?.addEventListener('blur', () => {
+        const val = (document.getElementById('crudNoControl')?.value || '').trim();
+        if (val.length >= 6 && !document.getElementById('crudNombre')?.value?.trim()) {
+            autocompletarAlumnoCrud(true);
+        }
+    });
+    document.getElementById('crudNoControl')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            autocompletarAlumnoCrud(false);
+        }
+    });
     document.getElementById('btnAgregarMateriaCrud')?.addEventListener('click', () => agregarFilaMateriaCrud({}));
     document.getElementById('formBoletaCrud')?.addEventListener('submit', guardarBoletaCrud);
 
@@ -323,6 +346,8 @@ async function abrirModalFormBoleta(id) {
     document.getElementById('formBoletaCrud').reset();
     document.getElementById('crudBoletaId').value = id || '';
     document.getElementById('tbodyMateriasCrud').innerHTML = '';
+    const stCrud = document.getElementById('estadoBusquedaAlumnoCrud');
+    if (stCrud) { stCrud.className = 'd-block mt-1 text-muted'; stCrud.innerText = ''; }
 
     if (!id) {
         document.getElementById('tituloModalFormBoleta').innerText = 'Nueva Boleta';
@@ -353,23 +378,37 @@ async function abrirModalFormBoleta(id) {
     }
 }
 
-async function autocompletarAlumnoCrud() {
+async function autocompletarAlumnoCrud(silencioso = false) {
     const nc = (document.getElementById('crudNoControl')?.value || '').trim().toUpperCase();
-    if (!nc) return Swal.fire('Falta No. Control', 'Escribe el número de control primero.', 'warning');
+    const st = document.getElementById('estadoBusquedaAlumnoCrud');
+    if (!nc) {
+        if (!silencioso) Swal.fire('Falta No. Control', 'Escribe el número de control primero.', 'warning');
+        return;
+    }
+    if (st) { st.className = 'd-block mt-1 text-muted'; st.innerText = 'Buscando en base de alumnos...'; }
     try {
-        const res = await fetch(`/api/alumnos/ncontrol/${encodeURIComponent(nc)}`);
-        if (!res.ok) throw new Error('No se encontró ese número de control en Alumnos.');
-        const al = await res.json();
-        const nom = [al.primerApellido || al.apepat || '', al.segundoApellido || al.apemat || '', al.nombre || '']
-            .join(' ').replace(/\s+/g, ' ').trim().toUpperCase();
-        document.getElementById('crudNombre').value = nom;
+        const res = await fetch(`/api/calificaciones/buscar-alumno/${encodeURIComponent(nc)}`);
+        const al = await res.json().catch(() => ({}));
+        if (!res.ok || !al.encontrado) {
+            throw new Error(al.error || 'No se encontró ese número de control en Alumnos.');
+        }
+        document.getElementById('crudNoControl').value = al.ncontrol || nc;
+        document.getElementById('crudNombre').value = al.nombreCompleto || '';
         document.getElementById('crudCurp').value = al.curp || '';
-        document.getElementById('crudCarrera').value = al.especialidad || '';
-        document.getElementById('crudSemestre').value = al.grado || '';
+        document.getElementById('crudCarrera').value = al.carrera || '';
+        document.getElementById('crudSemestre').value = al.semestre || '';
         document.getElementById('crudGrupo').value = al.grupo || '';
         document.getElementById('crudTurno').value = (al.turno || '').toUpperCase();
+        if (st) {
+            st.className = 'd-block mt-1 text-success fw-semibold';
+            st.innerText = `Alumno encontrado: ${al.nombreCompleto}`;
+        }
     } catch (err) {
-        Swal.fire('No encontrado', err.message, 'info');
+        if (st) {
+            st.className = 'd-block mt-1 text-warning-emphasis';
+            st.innerText = err.message;
+        }
+        if (!silencioso) Swal.fire('No encontrado', err.message, 'info');
     }
 }
 

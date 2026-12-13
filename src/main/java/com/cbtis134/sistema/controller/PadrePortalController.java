@@ -21,9 +21,16 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.File;
@@ -61,7 +68,10 @@ public class PadrePortalController {
     private MongoTemplate mongoTemplate;
 
     @PostMapping("/registro")
-    public ResponseEntity<?> registrar(@RequestBody Map<String, String> body) {
+    public ResponseEntity<?> registrar(
+            @RequestBody Map<String, String> body,
+            HttpServletRequest request,
+            HttpServletResponse response) {
         try {
             PadreFamilia creado = padreService.registrarPadre(
                     body.get("telefono"),
@@ -70,11 +80,28 @@ public class PadrePortalController {
                     body.get("password"),
                     body.get("nombre")
             );
+
+            // Auto-login inmediato en Spring Security 6 al registrarse exitosamente
+            UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
+                    creado.getTelefono(),
+                    null,
+                    List.of(new SimpleGrantedAuthority("ROLE_PADRE"))
+            );
+            SecurityContext context = SecurityContextHolder.createEmptyContext();
+            context.setAuthentication(authToken);
+            SecurityContextHolder.setContext(context);
+            if (request != null && response != null) {
+                request.getSession(true);
+                new HttpSessionSecurityContextRepository().saveContext(context, request, response);
+            }
+            padreService.actualizarUltimoAcceso(creado.getTelefono());
+
             Map<String, Object> resp = new LinkedHashMap<>();
             resp.put("ok", true);
             resp.put("telefono", creado.getTelefono());
             resp.put("nombre", creado.getNombre());
             resp.put("hijosNcontrol", creado.getHijosNcontrol());
+            resp.put("redirectUrl", "/padre/inicio");
             return ResponseEntity.status(HttpStatus.CREATED).body(resp);
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));

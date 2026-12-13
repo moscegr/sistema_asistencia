@@ -82,18 +82,18 @@ async function cargarPerfilPadre(seleccionarNcontrol = null) {
         cont.innerHTML = hijos.map(h => {
             const activo = h.ncontrol === target;
             const alertaHtml = (h.materiasReprobadas || 0) > 0
-                ? `<span class="badge bg-danger ms-auto">${h.materiasReprobadas} mat. en riesgo</span>`
-                : `<span class="badge bg-success-subtle text-success ms-auto">Al corriente</span>`;
+                ? `<span class="badge bg-danger">${h.materiasReprobadas} mat. en riesgo</span>`
+                : `<span class="badge bg-success-subtle text-success border">Al corriente</span>`;
             return `
                 <div class="col-12 col-md-6 col-lg-4">
                     <div class="card hijo-card p-3 shadow-sm ${activo ? 'active' : ''}" data-nc="${esc(h.ncontrol)}">
-                        <div class="d-flex align-items-center gap-3">
+                        <div class="d-flex align-items-center gap-3 min-w-0">
                             <img src="${esc(h.fotoUrl)}" onerror="this.src='/img/default_avatar.png'"
-                                 class="rounded-circle border" style="width: 52px; height: 52px; object-fit: cover;">
+                                 class="rounded-circle border flex-shrink-0" style="width: 50px; height: 50px; object-fit: cover;">
                             <div class="min-w-0 flex-grow-1">
-                                <div class="fw-bold text-truncate text-guinda">${esc(h.nombreCompleto)}</div>
-                                <div class="small text-muted">${esc(h.ncontrol)} · ${esc(h.grado || '')}° ${esc(h.grupo || '')}</div>
-                                <div class="d-flex align-items-center gap-1 mt-1">
+                                <div class="fw-bold text-guinda lh-sm text-break">${esc(h.nombreCompleto)}</div>
+                                <div class="small text-muted text-truncate mt-1">${esc(h.ncontrol)} · ${esc(h.grado || '')}° ${esc(h.grupo || '')}</div>
+                                <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
                                     <span class="badge bg-light text-dark border">Prom: ${h.promedio ?? 'N/D'}</span>
                                     ${alertaHtml}
                                 </div>
@@ -202,15 +202,15 @@ function renderizarTabBoleta() {
 
     cont.innerHTML = `
         <div class="row g-2 align-items-center mb-3">
-            <div class="col-md-5">
+            <div class="col-12 col-md-5">
                 <select id="selPeriodoPadre" class="form-select form-select-sm">${opts}</select>
             </div>
-            <div class="col-md-7 d-flex flex-wrap justify-content-md-end gap-2">
+            <div class="col-12 col-md-7 d-flex flex-wrap justify-content-md-end align-items-center gap-2">
                 <span class="badge bg-light text-dark border py-2 px-3">Promedio: <b>${b.promedioGeneral ?? 'N/D'}</b></span>
                 <span class="badge ${b.materiasReprobadas > 0 ? 'bg-danger' : 'bg-success'} py-2 px-3">
                     ${b.materiasReprobadas > 0 ? `${b.materiasReprobadas} materia(s) con alerta` : 'Sin materias reprobadas'}
                 </span>
-                <a href="${esc(urlPdf)}" target="_blank" class="btn btn-sm btn-danger rounded-pill px-3">
+                <a href="${esc(urlPdf)}" target="_blank" class="btn btn-sm btn-danger rounded-pill px-3 w-100 w-md-auto">
                     <i class="bi bi-file-earmark-pdf-fill me-1"></i>Descargar Boleta PDF
                 </a>
             </div>

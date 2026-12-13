@@ -360,4 +360,67 @@ class PadreYCalificacionesTests {
         Map<String, Object> delBody = (Map<String, Object>) delPerRes.getBody();
         assertEquals(1, delBody.get("eliminadas"));
     }
+
+    @Test
+    void testBuscarAlumnoYAutocompletadoEnNuevaBoleta() {
+        AlumnoRepository alumnoRepo = Mockito.mock(AlumnoRepository.class);
+        BoletaSemestralRepository boletaRepo = Mockito.mock(BoletaSemestralRepository.class);
+        ImportacionSabanaRepository importRepo = Mockito.mock(ImportacionSabanaRepository.class);
+
+        Alumno al = new Alumno();
+        al.setId("al-100");
+        al.setNcontrol("12344670011122");
+        al.setCurp("GARC920529HGRRMR09");
+        al.setNombre("KIMBERLY YAMILETH");
+        al.setPrimerApellido("GARCIA");
+        al.setSegundoApellido("MARTINEZ");
+        al.setEspecialidad("INTELIGENCIA ARTIFICIAL");
+        al.setGrado("1");
+        al.setGrupo("A");
+        al.setTurno("Vespertino");
+
+        Mockito.when(alumnoRepo.findAll()).thenReturn(List.of(al));
+        Mockito.when(boletaRepo.findFirstByNoControlAndPeriodo("12344670011122", "SEMESTRAL 1 - 2026"))
+                .thenReturn(Optional.empty());
+        Mockito.when(boletaRepo.save(Mockito.any(BoletaSemestral.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        CalificacionAdminController ctrl = new CalificacionAdminController(
+                new SabanaSiseemsParserService(),
+                new BoletaPdfService(),
+                boletaRepo,
+                importRepo,
+                alumnoRepo,
+                null
+        );
+
+        ResponseEntity<?> buscaRes = ctrl.buscarAlumnoParaBoleta("12344670011122");
+        assertEquals(HttpStatus.OK, buscaRes.getStatusCode());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> info = (Map<String, Object>) buscaRes.getBody();
+        assertNotNull(info);
+        assertEquals(true, info.get("encontrado"));
+        assertEquals("GARCIA MARTINEZ KIMBERLY YAMILETH", info.get("nombreCompleto"));
+        assertEquals("INTELIGENCIA ARTIFICIAL", info.get("carrera"));
+        assertEquals("VESPERTINO", info.get("turno"));
+
+        // Al crear boleta enviando solo noControl + periodo + materia, el backend autocompleta todo lo demás
+        BoletaSemestral boletaMinima = new BoletaSemestral();
+        boletaMinima.setNoControl("12344670011122");
+        boletaMinima.setPeriodo("SEMESTRAL 1 - 2026");
+        MateriaCalificacion m = new MateriaCalificacion();
+        m.setNombreAsignatura("CULTURA DIGITAL I");
+        m.setParcial1("10");
+        boletaMinima.setMaterias(List.of(m));
+
+        ResponseEntity<?> crearRes = ctrl.crearBoleta(boletaMinima);
+        assertEquals(HttpStatus.CREATED, crearRes.getStatusCode());
+        BoletaSemestral creada = (BoletaSemestral) crearRes.getBody();
+        assertNotNull(creada);
+        assertEquals("GARCIA MARTINEZ KIMBERLY YAMILETH", creada.getNombreCompleto());
+        assertEquals("GARC920529HGRRMR09", creada.getCurp());
+        assertEquals("INTELIGENCIA ARTIFICIAL", creada.getCarrera());
+        assertEquals("1", creada.getSemestre());
+        assertEquals("A", creada.getGrupo());
+        assertEquals("VESPERTINO", creada.getTurno());
+    }
 }

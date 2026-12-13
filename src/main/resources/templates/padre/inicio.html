@@ -9,7 +9,9 @@
     <link rel="icon" type="image/png" href="/img/favicon.png">
     <style>
         :root { --guinda: #7b1b37; --guinda-dark: #5a1228; }
+        html, body { overflow-x: hidden; max-width: 100%; }
         body { background-color: #f4f6f9; font-family: system-ui, -apple-system, sans-serif; }
+        .min-w-0 { min-width: 0 !important; }
         .navbar-guinda { background: linear-gradient(135deg, #7b1b37 0%, #5a1228 100%); }
         .text-guinda { color: var(--guinda); }
         .btn-guinda { background-color: var(--guinda); color: #fff; border: none; }
@@ -17,64 +19,88 @@
         .hijo-card { cursor: pointer; transition: transform .18s, box-shadow .18s, border-color .18s; border: 2px solid transparent; border-radius: 14px; }
         .hijo-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,0.08); }
         .hijo-card.active { border-color: var(--guinda); background-color: #fff8fa; }
-        .nav-pills .nav-link { color: var(--guinda); font-weight: 600; }
-        .nav-pills .nav-link.active { background-color: var(--guinda); color: #fff; }
+        .nav-pills .nav-link { color: var(--guinda); font-weight: 600; background-color: #ffffff; border: 1px solid rgba(123, 27, 55, 0.16); }
+        .nav-pills .nav-link.active { background-color: var(--guinda); color: #fff; border-color: var(--guinda); }
         .card-portal { border: none; border-radius: 16px; box-shadow: 0 4px 16px rgba(0,0,0,0.05); }
+
+        @media (max-width: 767.98px) {
+            .padre-tabs {
+                display: grid !important;
+                grid-template-columns: 1fr 1fr;
+                gap: 0.45rem !important;
+            }
+            .padre-tabs .nav-item {
+                width: 100%;
+            }
+            .padre-tabs .nav-link {
+                width: 100%;
+                font-size: 0.8rem;
+                padding: 0.5rem 0.5rem !important;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 0.35rem;
+                white-space: normal;
+                text-align: center;
+                line-height: 1.2;
+                height: 100%;
+            }
+        }
     </style>
 </head>
 <body>
 
-<nav class="navbar navbar-dark navbar-guinda shadow-sm sticky-top py-2 px-3">
-    <div class="container-xl d-flex align-items-center justify-content-between gap-2">
-        <div class="d-flex align-items-center gap-2">
+<nav class="navbar navbar-dark navbar-guinda shadow-sm sticky-top py-2 px-2 px-sm-3">
+    <div class="container-xl d-flex align-items-center justify-content-between flex-nowrap gap-2">
+        <div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1">
             <img th:src="${configSistema != null and configSistema['logo_plantel_url'] != null ? configSistema['logo_plantel_url'] : '/img/logo_aniversario.jpg'}"
-                 alt="Logo" style="width: 40px; height: 40px; border-radius: 50%; background: #fff; padding: 2px; object-fit: contain;"
+                 alt="Logo" style="width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; background: #fff; padding: 2px; object-fit: contain;"
                  onerror="this.src='/img/logo_aniversario.jpg'">
-            <div class="text-white">
-                <div class="fw-bold lh-sm" th:text="${configSistema != null and configSistema['nombre_plantel'] != null ? configSistema['nombre_plantel'] : 'Portal Escolar'}">Portal Escolar</div>
-                <small class="text-white-50 d-block" id="lblPadreNombre">Portal Padres de Familia</small>
+            <div class="text-white min-w-0">
+                <div class="fw-bold lh-sm text-truncate" th:text="${configSistema != null and configSistema['nombre_plantel'] != null ? configSistema['nombre_plantel'] : 'Portal Escolar'}">Portal Escolar</div>
+                <small class="text-white-50 d-block text-truncate" id="lblPadreNombre">Portal Padres de Familia</small>
             </div>
         </div>
-        <div class="d-flex align-items-center gap-2">
-            <button class="btn btn-sm btn-light rounded-pill fw-semibold" data-bs-toggle="modal" data-bs-target="#modalVincularHijo">
-                <i class="bi bi-person-plus-fill text-guinda me-1"></i><span class="d-none d-sm-inline">Vincular hijo</span>
+        <div class="d-flex align-items-center gap-1 gap-sm-2 flex-shrink-0">
+            <button class="btn btn-sm btn-light rounded-pill fw-semibold px-2 px-sm-3" data-bs-toggle="modal" data-bs-target="#modalVincularHijo" title="Vincular otro hijo">
+                <i class="bi bi-person-plus-fill text-guinda"></i><span class="d-none d-md-inline ms-1">Vincular hijo</span>
             </button>
-            <button class="btn btn-sm btn-outline-light rounded-pill" data-bs-toggle="modal" data-bs-target="#modalCambiarPwd" title="Cambiar contraseña">
+            <button class="btn btn-sm btn-outline-light rounded-pill px-2" data-bs-toggle="modal" data-bs-target="#modalCambiarPwd" title="Cambiar contraseña">
                 <i class="bi bi-key"></i>
             </button>
-            <a href="/logout" class="btn btn-sm btn-danger rounded-pill" title="Cerrar sesión">
-                <i class="bi bi-box-arrow-right"></i><span class="d-none d-sm-inline ms-1">Salir</span>
+            <a href="/logout" class="btn btn-sm btn-danger rounded-pill px-2 px-sm-3" title="Cerrar sesión">
+                <i class="bi bi-box-arrow-right"></i><span class="d-none d-md-inline ms-1">Salir</span>
             </a>
         </div>
     </div>
 </nav>
 
-<main class="container-xl py-4">
+<main class="container-xl py-3 py-md-4 px-2 px-sm-3">
     <!-- Selector de hijos vinculados -->
-    <div class="d-flex justify-content-between align-items-center mb-2">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-2 px-1">
         <h6 class="fw-bold text-secondary text-uppercase small mb-0"><i class="bi bi-people-fill me-1 text-guinda"></i>Hijos Vinculados</h6>
         <small class="text-muted" id="lblPadreTelefono"></small>
     </div>
-    <div id="contenedorHijos" class="row g-3 mb-4">
+    <div id="contenedorHijos" class="row g-2 g-md-3 mb-3 mb-md-4">
         <div class="col-12 text-center py-4 text-muted small">Cargando información de tus hijos...</div>
     </div>
 
     <!-- Expediente del hijo seleccionado -->
     <div id="panelExpedienteHijo" class="d-none">
-        <div class="card card-portal p-3 p-md-4 mb-4">
+        <div class="card card-portal p-3 p-md-4 mb-3 mb-md-4">
             <div class="d-flex flex-column flex-md-row align-items-center gap-3">
                 <img id="hijoFoto" src="/img/default_avatar.png" onerror="this.src='/img/default_avatar.png'"
-                     class="rounded-circle border shadow-sm" style="width: 88px; height: 88px; object-fit: cover;">
-                <div class="flex-grow-1 text-center text-md-start">
-                    <h4 id="hijoNombre" class="fw-bold mb-1 text-guinda">---</h4>
+                     class="rounded-circle border shadow-sm flex-shrink-0" style="width: 82px; height: 82px; object-fit: cover;">
+                <div class="flex-grow-1 text-center text-md-start min-w-0 w-100">
+                    <h5 id="hijoNombre" class="fw-bold mb-2 text-guinda text-break">---</h5>
                     <div class="d-flex flex-wrap justify-content-center justify-content-md-start gap-2 small">
-                        <span class="badge bg-light text-dark border" id="hijoControl">No. Control: ---</span>
-                        <span class="badge bg-light text-dark border" id="hijoGrupo">Grupo: ---</span>
-                        <span class="badge bg-light text-dark border" id="hijoEspecialidad">---</span>
+                        <span class="badge bg-light text-dark border text-wrap" id="hijoControl">No. Control: ---</span>
+                        <span class="badge bg-light text-dark border text-wrap" id="hijoGrupo">Grupo: ---</span>
+                        <span class="badge bg-light text-dark border text-wrap" id="hijoEspecialidad">---</span>
                         <span class="badge" id="hijoSemaforo">Semáforo</span>
                     </div>
                 </div>
-                <div class="d-flex gap-2">
+                <div class="w-100 w-md-auto d-grid d-md-flex justify-content-md-end flex-shrink-0">
                     <button id="btnDescargarBoletaTop" class="btn btn-danger rounded-pill px-3 fw-semibold d-none">
                         <i class="bi bi-file-earmark-pdf-fill me-1"></i>Descargar Boleta PDF
                     </button>
@@ -82,25 +108,25 @@
             </div>
         </div>
 
-        <ul class="nav nav-pills gap-2 mb-3 flex-nowrap overflow-auto pb-1" role="tablist">
+        <ul class="nav nav-pills padre-tabs gap-2 mb-3 pb-1" role="tablist">
             <li class="nav-item">
-                <button class="nav-link active rounded-pill px-3 text-nowrap" data-bs-toggle="pill" data-bs-target="#tabPadreBoleta">
-                    <i class="bi bi-journal-check me-1"></i>Boleta y Calificaciones
+                <button class="nav-link active rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tabPadreBoleta">
+                    <i class="bi bi-journal-check"></i><span>Boleta y Notas</span>
                 </button>
             </li>
             <li class="nav-item">
-                <button class="nav-link rounded-pill px-3 text-nowrap" data-bs-toggle="pill" data-bs-target="#tabPadreAsistencias">
-                    <i class="bi bi-calendar2-check me-1"></i>Asistencia Plantel
+                <button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tabPadreAsistencias">
+                    <i class="bi bi-calendar2-check"></i><span>Asistencia</span>
                 </button>
             </li>
             <li class="nav-item">
-                <button class="nav-link rounded-pill px-3 text-nowrap" data-bs-toggle="pill" data-bs-target="#tabPadreSeguimiento">
-                    <i class="bi bi-clipboard2-pulse me-1"></i>Pases, Justificantes e Incidencias
+                <button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tabPadreSeguimiento">
+                    <i class="bi bi-clipboard2-pulse"></i><span>Pases e Incidencias</span>
                 </button>
             </li>
             <li class="nav-item">
-                <button class="nav-link rounded-pill px-3 text-nowrap" data-bs-toggle="pill" data-bs-target="#tabPadreCalendario">
-                    <i class="bi bi-calendar-event me-1"></i>Calendario Escolar
+                <button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tabPadreCalendario">
+                    <i class="bi bi-calendar-event"></i><span>Calendario</span>
                 </button>
             </li>
         </ul>

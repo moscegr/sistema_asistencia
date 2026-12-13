@@ -52,12 +52,14 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             await Swal.fire({
-                title: 'Cuenta Creada',
-                text: `Bienvenido(a) ${data.nombre || ''}. Ya puedes iniciar sesión con tu teléfono ${data.telefono} y tu contraseña. Si tienes más hijos inscritos, podrás agregarlos dentro del portal.`,
+                title: '¡Cuenta Creada!',
+                text: `Bienvenido(a) ${data.nombre || ''}. Ingresando a tu portal familiar...`,
                 icon: 'success',
-                confirmButtonColor: '#7b1b37'
+                confirmButtonColor: '#7b1b37',
+                timer: 1500,
+                showConfirmButton: false
             });
-            window.location.href = '/login';
+            window.location.href = data.redirectUrl || '/padre/inicio';
         } catch (err) {
             Swal.fire({
                 title: 'No se pudo registrar',
