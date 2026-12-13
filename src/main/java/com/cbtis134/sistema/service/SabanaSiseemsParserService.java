@@ -34,19 +34,26 @@ public class SabanaSiseemsParserService {
         private final List<BoletaSemestral> boletas;
         private final int totalFilas;
         private final int totalMaterias;
+        private final int filasInvalidas;
         private final String periodoDetectado;
+        private final List<String> advertencias;
 
-        public ResultadoParseo(List<BoletaSemestral> boletas, int totalFilas, int totalMaterias, String periodoDetectado) {
+        public ResultadoParseo(List<BoletaSemestral> boletas, int totalFilas, int totalMaterias,
+                               int filasInvalidas, String periodoDetectado, List<String> advertencias) {
             this.boletas = boletas;
             this.totalFilas = totalFilas;
             this.totalMaterias = totalMaterias;
+            this.filasInvalidas = filasInvalidas;
             this.periodoDetectado = periodoDetectado;
+            this.advertencias = advertencias != null ? advertencias : Collections.emptyList();
         }
 
         public List<BoletaSemestral> getBoletas() { return boletas; }
         public int getTotalFilas() { return totalFilas; }
         public int getTotalMaterias() { return totalMaterias; }
+        public int getFilasInvalidas() { return filasInvalidas; }
         public String getPeriodoDetectado() { return periodoDetectado; }
+        public List<String> getAdvertencias() { return advertencias; }
     }
 
     public ResultadoParseo parsear(InputStream inputStream, String filename, String periodoOverride) throws IOException {
@@ -86,17 +93,26 @@ public class SabanaSiseemsParserService {
         Map<String, BoletaSemestral> boletasMap = new LinkedHashMap<>();
         int totalFilas = 0;
         int totalMaterias = 0;
+        int filasInvalidas = 0;
+        List<String> advertencias = new ArrayList<>();
         String primerPeriodoDetectado = "";
 
         for (int i = headerIdx + 1; i < tabla.size(); i++) {
             List<String> fila = tabla.get(i);
-            if (fila == null || fila.isEmpty()) continue;
+            if (fila == null || fila.isEmpty() || fila.stream().allMatch(String::isBlank)) continue;
 
-            String noControl = obtenerCelda(fila, colMap, "noControl").replaceAll("\\s+", "").toUpperCase();
+            String rawNoControl = obtenerCelda(fila, colMap, "noControl");
+            String noControl = rawNoControl.replaceAll("[^A-Za-z0-9]", "").toUpperCase(Locale.ROOT);
             String asignatura = obtenerCelda(fila, colMap, "asignatura");
-            if (noControl.isEmpty() || asignatura.isEmpty()) continue;
-            // Evitar filas repetidas de encabezado o totales
-            if ("NOCONTROL".equals(normalizarCabecera(noControl))) continue;
+            // Evitar filas repetidas de encabezado
+            if ("NOCONTROL".equals(normalizarCabecera(rawNoControl))) continue;
+            if (noControl.isEmpty() || asignatura.isEmpty()) {
+                filasInvalidas++;
+                if (advertencias.size() < 15) {
+                    advertencias.add("Fila " + (i + 1) + " omitida por falta de No. Control o Asignatura.");
+                }
+                continue;
+            }
 
             totalFilas++;
 
@@ -108,12 +124,14 @@ public class SabanaSiseemsParserService {
                 primerPeriodoDetectado = periodoFinal;
             }
 
+            String curpNorm = obtenerCelda(fila, colMap, "curp").replaceAll("[^A-Za-z0-9]", "").toUpperCase(Locale.ROOT);
             String key = noControl + "::" + periodoFinal;
             BoletaSemestral boleta = boletasMap.get(key);
             if (boleta == null) {
                 boleta = new BoletaSemestral();
                 boleta.setNoControl(noControl);
-                boleta.setCurp(obtenerCelda(fila, colMap, "curp").toUpperCase());
+                boleta.setNoControlSiseems(noControl);
+                boleta.setCurp(curpNorm);
                 boleta.setClvCentro(obtenerCelda(fila, colMap, "clvCentro").toUpperCase());
                 boleta.setPlantel(obtenerCelda(fila, colMap, "plantel"));
                 boleta.setSubsistema("DIRECCIÓN GENERAL DE EDUCACIÓN TECNOLÓGICA INDUSTRIAL Y DE SERVICIOS");
@@ -129,7 +147,7 @@ public class SabanaSiseemsParserService {
                 boletasMap.put(key, boleta);
             } else {
                 // Completar campos de encabezado si faltaron en la primera fila
-                if (boleta.getCurp().isEmpty()) boleta.setCurp(obtenerCelda(fila, colMap, "curp").toUpperCase());
+                if (boleta.getCurp().isEmpty()) boleta.setCurp(curpNorm);
                 if (boleta.getGrupo().isEmpty()) boleta.setGrupo(obtenerCelda(fila, colMap, "grupo").toUpperCase());
             }
 
@@ -162,8 +180,9 @@ public class SabanaSiseemsParserService {
             throw new IllegalArgumentException("No se pudieron construir boletas válidas a partir del archivo.");
         }
 
-        return new ResultadoParseo(boletas, totalFilas, totalMaterias,
-                primerPeriodoDetectado.isEmpty() ? periodoOverrideClean : primerPeriodoDetectado);
+        return new ResultadoParseo(boletas, totalFilas, totalMaterias, filasInvalidas,
+                primerPeriodoDetectado.isEmpty() ? periodoOverrideClean : primerPeriodoDetectado,
+                advertencias);
     }
 
     private boolean esHtmlTable(byte[] bytes) {

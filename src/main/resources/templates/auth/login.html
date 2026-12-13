@@ -43,29 +43,29 @@
         </div>
 
         <div class="col-md-7 right-panel d-flex flex-column justify-content-center">
-            <div class="text-center mb-5">
+            <div class="text-center mb-3">
                 <img id="loginLogoInicio" 
                      th:src="${configSistema != null and configSistema['logo_inicio_url'] != null ? configSistema['logo_inicio_url'] : '/img/tigres.png'}" 
                      alt="Logo / Mascota" 
-                     class="mb-3" 
-                     style="width: 90px; height: 90px; border-radius: 50%; background-color: #ffffff; padding: 5px; border: 2px solid rgba(123, 27, 55, 0.25); box-shadow: 0 4px 12px rgba(123, 27, 55, 0.15); object-fit: contain;"
+                     class="mb-2" 
+                     style="width: 78px; height: 78px; border-radius: 50%; background-color: #ffffff; padding: 5px; border: 2px solid rgba(123, 27, 55, 0.25); box-shadow: 0 4px 12px rgba(123, 27, 55, 0.15); object-fit: contain;"
                      onerror="this.src='/img/tigres.png'">
-                <h4 class="fw-bold text-uppercase" style="color: #7b1b37;">Iniciar Sesión</h4>
-                <p id="loginDescripcionPlantel" class="mb-1 small text-muted fw-semibold"
+                <h4 class="fw-bold text-uppercase mb-1" style="color: #7b1b37;">Iniciar Sesión</h4>
+                <p id="loginDescripcionPlantel" class="mb-0 small text-muted fw-semibold"
                    th:text="'SISTEMA DE CONTROL DE ACCESO INTELIGENTE Y GESTIÓN COMPLEMENTARIA DEL ALUMNADO EN ' + (${configSistema != null and configSistema['nombre_oficial_plantel'] != null and !configSistema['nombre_oficial_plantel'].isEmpty() ? configSistema['nombre_oficial_plantel'] : (configSistema != null and configSistema['nombre_plantel'] != null ? configSistema['nombre_plantel'] : 'EL PLANTEL')})">
                    SISTEMA DE CONTROL DE ACCESO INTELIGENTE Y GESTIÓN COMPLEMENTARIA DEL ALUMNADO
                 </p>
             </div>
 
             <form id="loginForm" th:action="@{/login}" action="/login" method="POST">
-                <div class="mb-4">
+                <div class="mb-3">
                     <div class="input-group">
                         <span class="input-group-text glass-addon"><i class="bi bi-person"></i></span>
-                        <input type="text" id="email" name="username" class="form-control glass-input" placeholder="Correo Institucional o Teléfono de Tutor (10 dígitos)" required autocomplete="username">
+                        <input type="text" id="email" name="username" class="form-control glass-input" placeholder="Correo institucional o teléfono (10 dígitos)" required autocomplete="username">
                     </div>
                 </div>
                 
-                <div class="mb-4">
+                <div class="mb-3">
                     <div class="input-group">
                         <span class="input-group-text glass-addon"><i class="bi bi-lock"></i></span>
                         <input type="password" id="password" name="password" class="form-control glass-input" placeholder="Contraseña" required autocomplete="current-password">
@@ -74,11 +74,11 @@
                         </button>
                     </div>
                 </div>
-                <button type="submit" class="btn btn-institucional w-100 py-2 mb-3 fw-bold rounded-3">
+                <button type="submit" class="btn btn-institucional w-100 py-2 mb-2 fw-bold rounded-3">
                     Ingresar al Sistema
                 </button>
                 
-                <div class="text-center mt-3">
+                <div class="text-center mt-2">
 				    <a href="#" onclick="recuperarPassword(event)" class="text-glass-link small">¿Olvidaste tu contraseña?</a>
 				</div>
                 <hr class="my-3 opacity-25">

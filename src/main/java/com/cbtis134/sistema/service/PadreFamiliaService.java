@@ -171,14 +171,31 @@ public class PadreFamiliaService {
         padre.setHijosNcontrol(new ArrayList<>(List.of(ncontrolCanonico)));
         padre.setFechaRegistro(LocalDateTime.now().format(TS_FMT));
 
-        String nombreResuelto = (nombreOpcional != null && !nombreOpcional.isBlank())
-                ? nombreOpcional.trim().toUpperCase(Locale.ROOT)
-                : ((alumno.getNombretutor() != null && !alumno.getNombretutor().isBlank())
-                        ? alumno.getNombretutor().trim().toUpperCase(Locale.ROOT)
-                        : "PADRE / TUTOR");
+        String nombreResuelto = resolverNombreTutor(alumno, nombreOpcional);
         padre.setNombre(nombreResuelto);
 
         return padreRepository.save(padre);
+    }
+
+    private String resolverNombreTutor(Alumno alumno, String nombreOpcional) {
+        if (alumno != null) {
+            if (alumno.getNombretutor() != null && !alumno.getNombretutor().isBlank()) {
+                return alumno.getNombretutor().trim().toUpperCase(Locale.ROOT);
+            }
+            Map<String, Object> tutorMap = alumno.getTutor();
+            if (tutorMap != null) {
+                for (String key : List.of("nombre", "nombre_tutor", "nombreTutor", "tutor")) {
+                    Object val = tutorMap.get(key);
+                    if (val != null && !String.valueOf(val).isBlank()) {
+                        return String.valueOf(val).trim().toUpperCase(Locale.ROOT);
+                    }
+                }
+            }
+        }
+        if (nombreOpcional != null && !nombreOpcional.isBlank()) {
+            return nombreOpcional.trim().toUpperCase(Locale.ROOT);
+        }
+        return "PADRE / TUTOR";
     }
 
     public PadreFamilia vincularHijo(String telefonoPadre, String ncontrolRaw, String curpRaw) {

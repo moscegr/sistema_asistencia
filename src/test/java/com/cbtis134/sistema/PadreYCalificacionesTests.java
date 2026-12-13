@@ -1,10 +1,13 @@
 package com.cbtis134.sistema;
 
+import com.cbtis134.sistema.controller.CalificacionAdminController;
 import com.cbtis134.sistema.model.Alumno;
 import com.cbtis134.sistema.model.BoletaSemestral;
 import com.cbtis134.sistema.model.BoletaSemestral.MateriaCalificacion;
 import com.cbtis134.sistema.model.PadreFamilia;
 import com.cbtis134.sistema.repository.AlumnoRepository;
+import com.cbtis134.sistema.repository.BoletaSemestralRepository;
+import com.cbtis134.sistema.repository.ImportacionSabanaRepository;
 import com.cbtis134.sistema.repository.PadreFamiliaRepository;
 import com.cbtis134.sistema.service.BoletaPdfService;
 import com.cbtis134.sistema.service.PadreFamiliaService;
@@ -16,6 +19,9 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
@@ -230,5 +236,128 @@ class PadreYCalificacionesTests {
         padre.setHijosNcontrol(List.of("24312051340234"));
         assertDoesNotThrow(() -> service.verificarPertenenciaHijo(padre, "24312051340234"));
         assertThrows(AccessDeniedException.class, () -> service.verificarPertenenciaHijo(padre, "99999999999999"));
+    }
+
+    @Test
+    void testRegistroPadreTomaNombreTutorAutomaticamenteDeAlumno() {
+        AlumnoRepository alumnoRepo = Mockito.mock(AlumnoRepository.class);
+        PadreFamiliaRepository padreRepo = Mockito.mock(PadreFamiliaRepository.class);
+
+        Alumno al = new Alumno();
+        al.setNcontrol("24312051340234");
+        al.setCurp("AAGJ080101HGR01");
+        al.setTeltutor("7471234567");
+        al.setNombretutor("ROSA GARCIA MENDOZA");
+        Mockito.when(alumnoRepo.findFirstByNcontrolOrMatricula("24312051340234", "24312051340234"))
+                .thenReturn(Optional.of(al));
+        Mockito.when(padreRepo.existsByTelefono("7471234567")).thenReturn(false);
+        Mockito.when(padreRepo.save(Mockito.any(PadreFamilia.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PadreFamiliaService service = new PadreFamiliaService(padreRepo, alumnoRepo, new BCryptPasswordEncoder(4), null);
+        PadreFamilia creado = service.registrarPadre("7471234567", "24312051340234", "AAGJ080101HGR01", "MiClaveSegura1", null);
+        assertEquals("ROSA GARCIA MENDOZA", creado.getNombre());
+        assertEquals(List.of("24312051340234"), creado.getHijosNcontrol());
+    }
+
+    @Test
+    void testPrevalidacionEmparejamientoPorCurpYCrudCompleto() throws Exception {
+        AlumnoRepository alumnoRepo = Mockito.mock(AlumnoRepository.class);
+        BoletaSemestralRepository boletaRepo = Mockito.mock(BoletaSemestralRepository.class);
+        ImportacionSabanaRepository importRepo = Mockito.mock(ImportacionSabanaRepository.class);
+
+        Alumno al1 = new Alumno();
+        al1.setId("al-1");
+        al1.setNcontrol("24312051340234");
+        al1.setCurp("AAGJ080101HGR01");
+        al1.setNombre("JUAN CARLOS");
+        al1.setPrimerApellido("ADAME");
+
+        Alumno al2 = new Alumno();
+        al2.setId("al-2");
+        al2.setNcontrol("24312051349999");
+        al2.setCurp("CURPCONINCIDENCIA");
+        al2.setNombre("MARIA");
+        al2.setPrimerApellido("LOPEZ");
+
+        Mockito.when(alumnoRepo.findAll()).thenReturn(List.of(al1, al2));
+        Mockito.when(boletaRepo.findByPeriodo("SEMESTRAL 1 - 2026")).thenReturn(List.of());
+
+        String csv = """
+                PERIODO,NO CONTROL,CURP,NOMBRE,NOMBRE ASIGNATURA,PERIODO 1,PERIODO 2
+                SEMESTRAL 1 - 2026,24312051340234,AAGJ080101HGR01,ADAME JUAN CARLOS,MATEMATICAS,9,8
+                SEMESTRAL 1 - 2026,00000000000001,CURPCONINCIDENCIA,LOPEZ MARIA,INGLES,10,9
+                SEMESTRAL 1 - 2026,99999999999999,OTRACURPNOREG,ALUMNO EXTERNO,QUIMICA,7,7
+                SEMESTRAL 1 - 2026,,CURPSINCONTROL,FILA INVALIDA,FISICA,8,8
+                """;
+
+        CalificacionAdminController ctrl = new CalificacionAdminController(
+                new SabanaSiseemsParserService(),
+                new BoletaPdfService(),
+                boletaRepo,
+                importRepo,
+                alumnoRepo,
+                null
+        );
+
+        MockMultipartFile file = new MockMultipartFile("archivo", "sabana.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8));
+        ResponseEntity<?> preRes = ctrl.prevalidarSabana(file, null);
+        assertEquals(HttpStatus.OK, preRes.getStatusCode());
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> body = (Map<String, Object>) preRes.getBody();
+        assertNotNull(body);
+        assertEquals(3, body.get("totalBoletasArchivo"));
+        assertEquals(1, body.get("filasInvalidas"));
+        assertEquals(1, body.get("coincidenPorNcontrol"));
+        assertEquals(1, body.get("coincidenPorCurp"));
+        assertEquals(1, body.get("sinRegistroEnAlumnos"));
+        // Pre-validación nunca debe guardar en MongoDB
+        Mockito.verify(boletaRepo, Mockito.never()).saveAll(Mockito.any());
+
+        // Importar con soloVinculados=true debe omitir al alumno externo
+        MockMultipartFile file2 = new MockMultipartFile("archivo", "sabana.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8));
+        ResponseEntity<?> impRes = ctrl.importarSabana(file2, null, true, true, null);
+        assertEquals(HttpStatus.OK, impRes.getStatusCode());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> impBody = (Map<String, Object>) impRes.getBody();
+        assertEquals(2, impBody.get("totalAlumnos"));
+        assertEquals(1, impBody.get("boletasOmitidasSinAlumno"));
+
+        // CRUD: crear boleta, editar boleta y eliminar periodo
+        BoletaSemestral nueva = new BoletaSemestral();
+        nueva.setNoControl("24312051340234");
+        nueva.setPeriodo("SEMESTRAL 1 - 2026");
+        nueva.setNombreCompleto("ADAME JUAN CARLOS");
+        MateriaCalificacion mat = new MateriaCalificacion();
+        mat.setNombreAsignatura("MATEMATICAS");
+        mat.setParcial1("9");
+        nueva.setMaterias(List.of(mat));
+
+        Mockito.when(boletaRepo.findFirstByNoControlAndPeriodo("24312051340234", "SEMESTRAL 1 - 2026")).thenReturn(Optional.empty());
+        Mockito.when(boletaRepo.save(Mockito.any(BoletaSemestral.class))).thenAnswer(inv -> {
+            BoletaSemestral saved = inv.getArgument(0);
+            saved.setId("bol-1");
+            return saved;
+        });
+
+        ResponseEntity<?> crearRes = ctrl.crearBoleta(nueva);
+        assertEquals(HttpStatus.CREATED, crearRes.getStatusCode());
+        BoletaSemestral creada = (BoletaSemestral) crearRes.getBody();
+        assertNotNull(creada);
+        assertTrue(creada.isVinculadoAlumno());
+        assertEquals(9.0, creada.getPromedioGeneral());
+
+        Mockito.when(boletaRepo.findById("bol-1")).thenReturn(Optional.of(creada));
+        mat.setParcial2("7");
+        ResponseEntity<?> updRes = ctrl.actualizarBoleta("bol-1", creada);
+        assertEquals(HttpStatus.OK, updRes.getStatusCode());
+        assertEquals(8.0, ((BoletaSemestral) updRes.getBody()).getPromedioGeneral());
+
+        Mockito.when(boletaRepo.findByPeriodo("SEMESTRAL 1 - 2026")).thenReturn(List.of(creada));
+        ResponseEntity<?> delPerRes = ctrl.eliminarPorPeriodo("SEMESTRAL 1 - 2026", null, null, null, false);
+        assertEquals(HttpStatus.OK, delPerRes.getStatusCode());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> delBody = (Map<String, Object>) delPerRes.getBody();
+        assertEquals(1, delBody.get("eliminadas"));
     }
 }

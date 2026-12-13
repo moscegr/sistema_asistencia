@@ -12,81 +12,83 @@
 <body>
 <canvas id="particles-canvas"></canvas>
 
-<div class="glass-container row mx-0 my-3" style="max-width: 940px;">
+<div class="glass-container row mx-0 my-3" style="max-width: 960px;">
     <div class="col-md-4 d-none d-md-flex left-panel text-center">
         <img th:src="${configSistema != null and configSistema['logo_plantel_url'] != null ? configSistema['logo_plantel_url'] : '/img/logo_aniversario.jpg'}"
              alt="Logo Plantel"
              class="mb-3"
-             style="width: 110px; height: 110px; border-radius: 50%; background: #fff; padding: 6px; object-fit: contain;"
+             style="width: 100px; height: 100px; border-radius: 50%; background: #fff; padding: 6px; object-fit: contain;"
              onerror="this.src='/img/logo_aniversario.jpg'">
-        <h5 class="fw-bold mb-2" th:text="${configSistema != null and configSistema['nombre_plantel'] != null ? configSistema['nombre_plantel'] : 'Portal Escolar'}">Portal Escolar</h5>
+        <h5 class="fw-bold mb-1" th:text="${configSistema != null and configSistema['nombre_plantel'] != null ? configSistema['nombre_plantel'] : 'Portal Escolar'}">Portal Escolar</h5>
         <p class="small text-white-50 mb-3">Portal de Padres de Familia y Tutores</p>
-        <div class="text-start small text-white-50 bg-dark bg-opacity-25 rounded-3 p-3 w-100">
-            <div class="fw-semibold text-white mb-1"><i class="bi bi-shield-check me-1"></i>Validación Segura</div>
-            Para proteger el expediente de tu hijo, validamos 3 datos registrados en Control Escolar:
-            <ul class="ps-3 mb-0 mt-1">
-                <li>Número de control del alumno</li>
-                <li>CURP del alumno</li>
-                <li>Teléfono del tutor (10 dígitos)</li>
-            </ul>
+        <div class="text-start small text-white bg-dark bg-opacity-25 rounded-3 p-3 w-100" style="line-height: 1.45;">
+            <div class="fw-semibold mb-1"><i class="bi bi-shield-check me-1"></i>¿Cómo funciona?</div>
+            <p class="mb-2 text-white-50">
+                El nombre del tutor y los datos de tu hijo se toman automáticamente de la base de datos de alumnos registrada en el plantel.
+            </p>
+            <p class="mb-0 text-white-50">
+                Si tienes más de un hijo inscrito, primero crea tu cuenta con uno y dentro del portal podrás agregar más hijos a tu tutela.
+            </p>
         </div>
     </div>
 
     <div class="col-md-8 right-panel d-flex flex-column justify-content-center py-4">
-        <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <div>
                 <h4 class="fw-bold text-uppercase mb-0" style="color: #7b1b37;">Registro de Padre / Tutor</h4>
                 <small class="text-muted">Crea tu cuenta para consultar boletas PDF, asistencias e incidencias</small>
             </div>
             <a href="/login" class="btn btn-sm btn-outline-secondary rounded-pill">
-                <i class="bi bi-arrow-left me-1"></i>Login
+                <i class="bi bi-arrow-left me-1"></i>Volver al Login
             </a>
+        </div>
+
+        <div class="alert border-0 small mb-3 py-2 px-3" style="background-color: rgba(123, 27, 55, 0.08); color: #4a1021; border-left: 4px solid #7b1b37 !important;">
+            <div class="fw-bold mb-1"><i class="bi bi-info-circle-fill me-1 text-guinda"></i>Importante antes de registrarte</div>
+            <ul class="mb-0 ps-3">
+                <li>Tu nombre de tutor y los datos del estudiante se toman automáticamente de la base de datos de alumnos del plantel.</li>
+                <li>Para validar tu identidad deben coincidir exactamente los <b>3 datos registrados previamente en Control Escolar</b>: <b>Número de Control</b>, <b>CURP del alumno</b> y <b>Teléfono del tutor (10 dígitos)</b>.</li>
+                <li>Una vez creada tu cuenta e iniciando sesión, podrás <b>agregar más hijos a tu tutela</b> desde la opción <i>"Vincular hijo"</i>.</li>
+            </ul>
         </div>
 
         <form id="registroPadreForm">
             <div class="row g-3">
-                <div class="col-md-6">
+                <div class="col-12">
                     <label class="form-label small fw-semibold text-secondary mb-1">Teléfono del Tutor (10 dígitos) *</label>
                     <div class="input-group">
                         <span class="input-group-text glass-addon"><i class="bi bi-telephone"></i></span>
                         <input type="tel" id="regTelefono" class="form-control glass-input" inputmode="numeric" maxlength="15" placeholder="Ej. 7471234567" required>
                     </div>
                 </div>
-                <div class="col-md-6">
-                    <label class="form-label small fw-semibold text-secondary mb-1">Nombre del Padre/Tutor (opcional)</label>
-                    <div class="input-group">
-                        <span class="input-group-text glass-addon"><i class="bi bi-person"></i></span>
-                        <input type="text" id="regNombre" class="form-control glass-input text-uppercase" placeholder="Se tomará del plantel si se omite">
-                    </div>
-                </div>
-                <div class="col-md-6">
+                <div class="col-sm-6">
                     <label class="form-label small fw-semibold text-secondary mb-1">No. de Control del Hijo *</label>
                     <div class="input-group">
                         <span class="input-group-text glass-addon"><i class="bi bi-upc-scan"></i></span>
                         <input type="text" id="regNcontrol" class="form-control glass-input text-uppercase" placeholder="14 dígitos" required>
                     </div>
                 </div>
-                <div class="col-md-6">
+                <div class="col-sm-6">
                     <label class="form-label small fw-semibold text-secondary mb-1">CURP del Hijo *</label>
                     <div class="input-group">
                         <span class="input-group-text glass-addon"><i class="bi bi-person-vcard"></i></span>
                         <input type="text" id="regCurp" class="form-control glass-input text-uppercase" maxlength="18" placeholder="18 caracteres" required>
                     </div>
                 </div>
-                <div class="col-md-6">
+                <div class="col-sm-6">
                     <label class="form-label small fw-semibold text-secondary mb-1">Contraseña (mín. 8 caracteres) *</label>
                     <div class="input-group">
                         <span class="input-group-text glass-addon"><i class="bi bi-lock"></i></span>
-                        <input type="password" id="regPassword" class="form-control glass-input" minlength="8" placeholder="Mínimo 8 caracteres" required>
-                        <button type="button" class="btn glass-addon-end toggle-pwd" data-target="regPassword"><i class="bi bi-eye"></i></button>
+                        <input type="password" id="regPassword" class="form-control glass-input" minlength="8" placeholder="Mín. 8 caracteres" required>
+                        <button type="button" class="btn glass-addon-end toggle-pwd" data-target="regPassword" aria-label="Mostrar contraseña"><i class="bi bi-eye"></i></button>
                     </div>
                 </div>
-                <div class="col-md-6">
+                <div class="col-sm-6">
                     <label class="form-label small fw-semibold text-secondary mb-1">Confirmar Contraseña *</label>
                     <div class="input-group">
                         <span class="input-group-text glass-addon"><i class="bi bi-lock-fill"></i></span>
-                        <input type="password" id="regPasswordConfirm" class="form-control glass-input" minlength="8" placeholder="Repite tu contraseña" required>
-                        <button type="button" class="btn glass-addon-end toggle-pwd" data-target="regPasswordConfirm"><i class="bi bi-eye"></i></button>
+                        <input type="password" id="regPasswordConfirm" class="form-control glass-input" minlength="8" placeholder="Repite contraseña" required>
+                        <button type="button" class="btn glass-addon-end toggle-pwd" data-target="regPasswordConfirm" aria-label="Mostrar confirmación"><i class="bi bi-eye"></i></button>
                     </div>
                 </div>
             </div>

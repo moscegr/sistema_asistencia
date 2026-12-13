@@ -21,7 +21,6 @@ document.addEventListener('DOMContentLoaded', () => {
         e.preventDefault();
 
         const telefono = (document.getElementById('regTelefono')?.value || '').trim();
-        const nombre = (document.getElementById('regNombre')?.value || '').trim();
         const ncontrol = (document.getElementById('regNcontrol')?.value || '').trim().toUpperCase();
         const curp = (document.getElementById('regCurp')?.value || '').trim().toUpperCase();
         const password = document.getElementById('regPassword')?.value || '';
@@ -45,7 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const res = await fetch('/api/padre/registro', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ telefono, nombre, ncontrol, curp, password })
+                body: JSON.stringify({ telefono, ncontrol, curp, password })
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
@@ -54,7 +53,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             await Swal.fire({
                 title: 'Cuenta Creada',
-                text: `Bienvenido(a) ${data.nombre || ''}. Ya puedes iniciar sesión con tu teléfono ${data.telefono} y tu contraseña.`,
+                text: `Bienvenido(a) ${data.nombre || ''}. Ya puedes iniciar sesión con tu teléfono ${data.telefono} y tu contraseña. Si tienes más hijos inscritos, podrás agregarlos dentro del portal.`,
                 icon: 'success',
                 confirmButtonColor: '#7b1b37'
             });

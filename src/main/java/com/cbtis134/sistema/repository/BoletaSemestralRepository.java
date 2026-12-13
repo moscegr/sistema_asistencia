@@ -11,6 +11,9 @@ import java.util.Optional;
 public interface BoletaSemestralRepository extends MongoRepository<BoletaSemestral, String> {
     Optional<BoletaSemestral> findFirstByNoControlAndPeriodo(String noControl, String periodo);
     List<BoletaSemestral> findByNoControlOrderByPeriodoDesc(String noControl);
+    Optional<BoletaSemestral> findFirstByCurpAndPeriodo(String curp, String periodo);
+    List<BoletaSemestral> findByCurpOrderByPeriodoDesc(String curp);
     List<BoletaSemestral> findByPeriodo(String periodo);
     List<BoletaSemestral> findByPeriodoAndGrupo(String periodo, String grupo);
+    long deleteByPeriodo(String periodo);
 }

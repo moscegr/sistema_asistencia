@@ -91,7 +91,7 @@ public class PadrePortalController {
 
         for (String nc : padre.getHijosNcontrol()) {
             Optional<Alumno> alOpt = padreService.buscarAlumnoPorNcontrol(nc);
-            List<BoletaSemestral> boletas = boletaRepository.findByNoControlOrderByPeriodoDesc(nc);
+            List<BoletaSemestral> boletas = buscarBoletasHijo(nc, alOpt);
             BoletaSemestral boletaReciente = boletas.isEmpty() ? null : boletas.get(0);
 
             Map<String, Object> h = new LinkedHashMap<>();
@@ -178,9 +178,9 @@ public class PadrePortalController {
         PadreFamilia padre = obtenerPadreAutenticado(auth);
         padreService.verificarPertenenciaHijo(padre, ncontrol);
 
-        String nc = ncontrol.trim().toUpperCase(Locale.ROOT);
+        String nc = CalificacionAdminController.normalizarClave(ncontrol);
         Optional<Alumno> alOpt = padreService.buscarAlumnoPorNcontrol(nc);
-        List<BoletaSemestral> boletas = boletaRepository.findByNoControlOrderByPeriodoDesc(nc);
+        List<BoletaSemestral> boletas = buscarBoletasHijo(nc, alOpt);
 
         Map<String, Object> alumnoDto = new LinkedHashMap<>();
         alumnoDto.put("ncontrol", nc);
@@ -277,10 +277,12 @@ public class PadrePortalController {
         PadreFamilia padre = obtenerPadreAutenticado(auth);
         padreService.verificarPertenenciaHijo(padre, ncontrol);
 
-        String nc = ncontrol.trim().toUpperCase(Locale.ROOT);
+        String nc = CalificacionAdminController.normalizarClave(ncontrol);
+        Optional<Alumno> alOpt = padreService.buscarAlumnoPorNcontrol(nc);
+        List<BoletaSemestral> boletas = buscarBoletasHijo(nc, alOpt);
         Optional<BoletaSemestral> boletaOpt = (periodo != null && !periodo.isBlank())
-                ? boletaRepository.findFirstByNoControlAndPeriodo(nc, periodo.trim())
-                : boletaRepository.findByNoControlOrderByPeriodoDesc(nc).stream().findFirst();
+                ? boletas.stream().filter(b -> periodo.trim().equalsIgnoreCase(b.getPeriodo())).findFirst()
+                : boletas.stream().findFirst();
 
         if (boletaOpt.isEmpty()) {
             return ResponseEntity.notFound().build();
@@ -293,6 +295,19 @@ public class PadrePortalController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + cleanFile + "\"")
                 .header(HttpHeaders.CACHE_CONTROL, "private, no-store, no-cache, must-revalidate")
                 .body(pdf);
+    }
+
+    private List<BoletaSemestral> buscarBoletasHijo(String nc, Optional<Alumno> alOpt) {
+        String ncNorm = CalificacionAdminController.normalizarClave(nc);
+        List<BoletaSemestral> boletas = boletaRepository.findByNoControlOrderByPeriodoDesc(ncNorm);
+        if (!boletas.isEmpty()) {
+            return boletas;
+        }
+        if (alOpt.isPresent() && alOpt.get().getCurp() != null && !alOpt.get().getCurp().isBlank()) {
+            String curpNorm = CalificacionAdminController.normalizarClave(alOpt.get().getCurp());
+            return boletaRepository.findByCurpOrderByPeriodoDesc(curpNorm);
+        }
+        return boletas;
     }
 
     private PadreFamilia obtenerPadreAutenticado(Authentication auth) {

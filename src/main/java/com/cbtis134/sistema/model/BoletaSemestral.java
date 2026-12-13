@@ -42,6 +42,11 @@ public class BoletaSemestral {
     private int materiasReprobadas;
     private int totalMaterias;
 
+    private String alumnoId;
+    private boolean vinculadoAlumno;
+    private String tipoCoincidencia;
+    private String noControlSiseems;
+
     public BoletaSemestral() {}
 
     public String getId() { return id; }
@@ -105,6 +110,18 @@ public class BoletaSemestral {
 
     public int getTotalMaterias() { return totalMaterias; }
     public void setTotalMaterias(int totalMaterias) { this.totalMaterias = totalMaterias; }
+
+    public String getAlumnoId() { return alumnoId; }
+    public void setAlumnoId(String alumnoId) { this.alumnoId = alumnoId; }
+
+    public boolean isVinculadoAlumno() { return vinculadoAlumno; }
+    public void setVinculadoAlumno(boolean vinculadoAlumno) { this.vinculadoAlumno = vinculadoAlumno; }
+
+    public String getTipoCoincidencia() { return tipoCoincidencia; }
+    public void setTipoCoincidencia(String tipoCoincidencia) { this.tipoCoincidencia = tipoCoincidencia; }
+
+    public String getNoControlSiseems() { return noControlSiseems; }
+    public void setNoControlSiseems(String noControlSiseems) { this.noControlSiseems = noControlSiseems; }
 
     public static class MateriaCalificacion {
         private String claveMateria;

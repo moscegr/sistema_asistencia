@@ -6,12 +6,14 @@ body {
     align-items: center;
     justify-content: center;
     font-family: 'Segoe UI', system-ui, sans-serif;
-    overflow: hidden; 
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 1.25rem 0.75rem;
     margin: 0;
 }
 
 #particles-canvas {
-    position: absolute;
+    position: fixed;
     top: 0;
     left: 0;
     width: 100%;
@@ -35,7 +37,7 @@ body {
 
 .left-panel {
     background: linear-gradient(135deg, rgba(123, 27, 55, 0.95) 0%, rgba(61, 13, 27, 0.95) 100%);
-    padding: 3rem;
+    padding: 2rem 1.75rem;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -45,8 +47,17 @@ body {
 }
 
 .right-panel {
-    padding: 4rem 3rem;
+    padding: 2.25rem 2.25rem;
     background: transparent;
+}
+
+@media (max-width: 767.98px) {
+    .right-panel {
+        padding: 1.5rem 1.25rem;
+    }
+    .glass-container {
+        border-radius: 16px;
+    }
 }
 
 .system-title {

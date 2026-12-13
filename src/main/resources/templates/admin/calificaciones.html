@@ -14,24 +14,26 @@
         .btn-guinda { background-color: var(--guinda); color: #fff; border: none; border-radius: 50px; }
         .btn-guinda:hover { background-color: #5a1428; color: #fff; }
         .card-custom { border: none; border-radius: 15px; }
-        #page-content-wrapper { width: 100%; min-width: 0; }
+        #page-content-wrapper { flex: 1 1 auto; width: 100%; min-width: 0; overflow-x: hidden; }
+        .tabla-boletas th, .tabla-boletas td { vertical-align: middle; }
+        .col-carrera-wrap { max-width: 240px; white-space: normal; word-break: break-word; line-height: 1.25; }
     </style>
 </head>
 <body class="bg-light">
-<div class="d-flex" id="wrapper">
+<div class="d-flex" id="wrapper" th:attr="data-is-admin=${#authorization.expression('hasRole(''ADMIN'')')}">
     <div th:replace="~{fragments/nav_lateral :: sidebar}"></div>
 
     <div id="page-content-wrapper">
-        <div th:replace="~{fragments/header :: navbar('Calificaciones SISEEMS', 'Importación de sábana y generación de boletas PDF')}"></div>
+        <div th:replace="~{fragments/header :: navbar('Calificaciones SISEEMS', 'Validación, importación de sábana, gestión de boletas y PDF')}"></div>
 
-        <div class="container-fluid px-4 py-4">
-            <!-- Zona de carga solo para ADMIN -->
-            <div class="card card-custom shadow-sm p-4 mb-4" sec:authorize="hasRole('ADMIN')" style="border-top: 4px solid #7b1b37;">
+        <div class="container-fluid px-3 px-md-4 py-4">
+            <!-- Zona de carga con pre-validación solo para ADMIN -->
+            <div class="card card-custom shadow-sm p-3 p-md-4 mb-4" sec:authorize="hasRole('ADMIN')" style="border-top: 4px solid #7b1b37;">
                 <div class="row g-3 align-items-end">
                     <div class="col-lg-5">
                         <h5 class="fw-bold text-guinda mb-1"><i class="bi bi-cloud-upload-fill me-2"></i>Importar Sábana SISEEMS</h5>
                         <p class="small text-muted mb-2">
-                            Sube el archivo <code>detalle_calificaciones.xls</code> (descargado desde <i>SISEEMS &gt; Reportes &gt; Detalle de calificaciones</i>) o un Excel <code>.xlsx</code>/<code>.csv</code>.
+                            Primero validamos el archivo <code>detalle_calificaciones.xls</code> / <code>.xlsx</code> / <code>.csv</code> contra tu base de alumnos antes de guardar cambios.
                         </p>
                         <input type="file" id="archivoSabana" class="form-control" accept=".xls,.xlsx,.csv">
                     </div>
@@ -39,12 +41,12 @@
                         <label class="form-label small fw-bold">Periodo (opcional si ya viene en el archivo)</label>
                         <input type="text" id="periodoOverride" class="form-control" placeholder="Ej. SEMESTRAL 1 - 2026">
                     </div>
-                    <div class="col-lg-2 d-grid">
-                        <button id="btnSubirSabana" class="btn btn-guinda py-2 fw-semibold">
-                            <i class="bi bi-upload me-1"></i>Importar Sábana
+                    <div class="col-sm-6 col-lg-2 d-grid">
+                        <button id="btnPrevalidarSabana" class="btn btn-guinda py-2 fw-semibold">
+                            <i class="bi bi-shield-check me-1"></i>Validar Archivo
                         </button>
                     </div>
-                    <div class="col-lg-2 d-grid">
+                    <div class="col-sm-6 col-lg-2 d-grid">
                         <button id="btnVerHistorial" class="btn btn-outline-secondary rounded-pill py-2" data-bs-toggle="modal" data-bs-target="#modalHistorialImport">
                             <i class="bi bi-clock-history me-1"></i>Historial
                         </button>
@@ -54,79 +56,250 @@
 
             <!-- KPIs -->
             <div class="row g-3 mb-4">
-                <div class="col-md-4">
-                    <div class="card card-custom shadow-sm p-3 border-start border-primary border-5">
+                <div class="col-6 col-lg-3">
+                    <div class="card card-custom shadow-sm p-3 border-start border-primary border-5 h-100">
                         <div class="text-muted small fw-bold">Boletas en Filtro</div>
                         <div class="fs-3 fw-bold text-primary" id="kpiTotalAlumnos">0</div>
                     </div>
                 </div>
-                <div class="col-md-4">
-                    <div class="card card-custom shadow-sm p-3 border-start border-success border-5">
+                <div class="col-6 col-lg-3">
+                    <div class="card card-custom shadow-sm p-3 border-start border-success border-5 h-100">
                         <div class="text-muted small fw-bold">Promedio del Filtro</div>
                         <div class="fs-3 fw-bold text-success" id="kpiPromedio">--</div>
                     </div>
                 </div>
-                <div class="col-md-4">
-                    <div class="card card-custom shadow-sm p-3 border-start border-danger border-5">
-                        <div class="text-muted small fw-bold">Alumnos con Riesgo / Reprobadas</div>
+                <div class="col-6 col-lg-3">
+                    <div class="card card-custom shadow-sm p-3 border-start border-danger border-5 h-100">
+                        <div class="text-muted small fw-bold">Con Riesgo / Reprobadas</div>
                         <div class="fs-3 fw-bold text-danger" id="kpiRiesgo">0</div>
                     </div>
                 </div>
-            </div>
-
-            <!-- Filtros -->
-            <div class="card card-custom shadow-sm p-3 mb-4">
-                <div class="row g-2 align-items-end">
-                    <div class="col-md-3">
-                        <label class="form-label small fw-bold">Periodo</label>
-                        <select id="filPeriodo" class="form-select form-select-sm"></select>
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label small fw-bold">Turno</label>
-                        <select id="filTurno" class="form-select form-select-sm"><option value="">Todos</option></select>
-                    </div>
-                    <div class="col-md-1">
-                        <label class="form-label small fw-bold">Sem.</label>
-                        <select id="filSemestre" class="form-select form-select-sm"><option value="">Todos</option></select>
-                    </div>
-                    <div class="col-md-1">
-                        <label class="form-label small fw-bold">Grupo</label>
-                        <select id="filGrupo" class="form-select form-select-sm"><option value="">Todos</option></select>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-bold">Buscar alumno / No. Control</label>
-                        <input type="text" id="filBuscar" class="form-control form-control-sm" placeholder="Nombre, CURP o No. Control...">
-                    </div>
-                    <div class="col-md-2">
-                        <div class="form-check form-switch mb-1">
-                            <input class="form-check-input" type="checkbox" id="filSoloRiesgo">
-                            <label class="form-check-label small fw-semibold text-danger" for="filSoloRiesgo">Solo en riesgo</label>
+                <div class="col-6 col-lg-3">
+                    <div class="card card-custom shadow-sm p-3 border-start border-info border-5 h-100">
+                        <div class="text-muted small fw-bold">Vinculadas / Sin Registro</div>
+                        <div class="fs-5 fw-bold mt-1">
+                            <span class="text-success" id="kpiVinculados">0</span>
+                            <span class="text-muted mx-1">/</span>
+                            <span class="text-warning" id="kpiSinRegistro">0</span>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Tabla de resultados -->
+            <!-- Filtros y Acciones CRUD -->
+            <div class="card card-custom shadow-sm p-3 mb-4">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold mb-1">Periodo</label>
+                        <select id="filPeriodo" class="form-select form-select-sm"></select>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-bold mb-1">Turno</label>
+                        <select id="filTurno" class="form-select form-select-sm"><option value="">Todos</option></select>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-bold mb-1">Semestre</label>
+                        <select id="filSemestre" class="form-select form-select-sm"><option value="">Todos</option></select>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-bold mb-1">Grupo</label>
+                        <select id="filGrupo" class="form-select form-select-sm"><option value="">Todos</option></select>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small fw-bold mb-1">Emparejamiento con Alumnos</label>
+                        <select id="filVinculacion" class="form-select form-select-sm">
+                            <option value="">Todas las boletas</option>
+                            <option value="VINCULADOS">Solo vinculadas a alumno</option>
+                            <option value="SIN_REGISTRO">Sin registro en alumnos</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold mb-1">Buscar alumno / CURP / No. Control</label>
+                        <input type="text" id="filBuscar" class="form-control form-control-sm" placeholder="Nombre, CURP o No. Control...">
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small fw-bold mb-1">Por página</label>
+                        <select id="filPageSize" class="form-select form-select-sm">
+                            <option value="25">25</option>
+                            <option value="50" selected>50</option>
+                            <option value="100">100</option>
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-2 d-flex align-items-center pt-2">
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" id="filSoloRiesgo">
+                            <label class="form-check-label small fw-semibold text-danger" for="filSoloRiesgo">Solo en riesgo</label>
+                        </div>
+                    </div>
+                    <div class="col-md-4 d-flex flex-wrap justify-content-md-end gap-2 pt-2" sec:authorize="hasRole('ADMIN')">
+                        <button type="button" id="btnNuevaBoleta" class="btn btn-sm btn-guinda px-3">
+                            <i class="bi bi-plus-circle me-1"></i>Nueva Boleta
+                        </button>
+                        <div class="btn-group">
+                            <button type="button" class="btn btn-sm btn-outline-danger rounded-pill dropdown-toggle px-3" data-bs-toggle="dropdown">
+                                <i class="bi bi-trash3 me-1"></i>Eliminar
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
+                                <li><button class="dropdown-item text-danger fw-semibold" id="btnEliminarPeriodoCompleto"><i class="bi bi-exclamation-octagon me-2"></i>Eliminar TODO el periodo activo</button></li>
+                                <li><button class="dropdown-item" id="btnEliminarGrupoActual"><i class="bi bi-funnel me-2"></i>Eliminar grupo filtrado actual</button></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li><button class="dropdown-item text-warning" id="btnLimpiarSinAlumno"><i class="bi bi-person-x me-2"></i>Limpiar boletas sin alumno registrado</button></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabla responsive sin desborde horizontal -->
             <div class="card card-custom shadow-sm overflow-hidden">
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0 text-center">
-                        <thead class="table-light small">
+                    <table class="table table-sm table-hover align-middle mb-0 tabla-boletas">
+                        <thead class="table-light small text-center">
                         <tr>
-                            <th>No. Control</th>
-                            <th class="text-start">Alumno</th>
-                            <th>Carrera</th>
+                            <th class="text-start ps-3">Alumno / No. Control</th>
+                            <th class="text-start">Carrera</th>
                             <th>Grupo / Turno</th>
-                            <th>Promedio</th>
+                            <th>Prom.</th>
                             <th>Alerta</th>
                             <th>Acciones</th>
                         </tr>
                         </thead>
                         <tbody id="tbodyCalificaciones">
-                        <tr><td colspan="7" class="py-4 text-muted small">Cargando registros...</td></tr>
+                        <tr><td colspan="6" class="py-4 text-center text-muted small">Cargando registros...</td></tr>
                         </tbody>
                     </table>
                 </div>
+                <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3">
+                    <small class="text-muted" id="lblPaginacionInfo">Mostrando 0 de 0</small>
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-secondary" id="btnPagPrev"><i class="bi bi-chevron-left"></i> Anterior</button>
+                        <span class="btn btn-light disabled fw-semibold" id="lblPaginaActual">1 / 1</span>
+                        <button type="button" class="btn btn-outline-secondary" id="btnPagNext">Siguiente <i class="bi bi-chevron-right"></i></button>
+                    </div>
+                </div>
             </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Pre-validación antes de importar -->
+<div class="modal fade" id="modalPrevalidacion" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow" style="border-radius: 16px;">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title fw-bold text-guinda"><i class="bi bi-shield-check me-2"></i>Pre-Validación de Sábana SISEEMS</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="cuerpoPrevalidacion"></div>
+            <div class="modal-footer bg-light d-flex flex-wrap justify-content-between gap-2">
+                <div class="d-flex flex-column gap-1 small">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="chkSoloVinculados" checked>
+                        <label class="form-check-label fw-semibold" for="chkSoloVinculados">
+                            Importar únicamente alumnos registrados en la base de Alumnos (evitar boletas huérfanas)
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="chkSincronizarCurp" checked>
+                        <label class="form-check-label" for="chkSincronizarCurp">
+                            Sincronizar No. de Control con el del sistema cuando coincida por CURP
+                        </label>
+                    </div>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-guinda px-4 fw-semibold" id="btnConfirmarImportacion">
+                        <i class="bi bi-cloud-upload me-1"></i>Confirmar e Importar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Crear / Editar Boleta -->
+<div class="modal fade" id="modalFormBoleta" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow" style="border-radius: 16px;">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title fw-bold text-guinda" id="tituloModalFormBoleta">Nueva Boleta</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="formBoletaCrud">
+                <div class="modal-body">
+                    <input type="hidden" id="crudBoletaId">
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">No. de Control *</label>
+                            <div class="input-group input-group-sm">
+                                <input type="text" id="crudNoControl" class="form-control text-uppercase" required>
+                                <button type="button" class="btn btn-outline-primary" id="btnBuscarAlumnoCrud" title="Autocompletar desde Alumnos">
+                                    <i class="bi bi-search"></i> Buscar
+                                </button>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Periodo *</label>
+                            <input type="text" id="crudPeriodo" class="form-control form-control-sm" placeholder="Ej. SEMESTRAL 1 - 2026" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">CURP</label>
+                            <input type="text" id="crudCurp" class="form-control form-control-sm text-uppercase" maxlength="18">
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small fw-bold">Nombre Completo *</label>
+                            <input type="text" id="crudNombre" class="form-control form-control-sm text-uppercase" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">Carrera</label>
+                            <input type="text" id="crudCarrera" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-4 col-md-1">
+                            <label class="form-label small fw-bold">Sem.</label>
+                            <input type="text" id="crudSemestre" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-4 col-md-1">
+                            <label class="form-label small fw-bold">Grupo</label>
+                            <input type="text" id="crudGrupo" class="form-control form-control-sm text-uppercase">
+                        </div>
+                        <div class="col-4 col-md-2">
+                            <label class="form-label small fw-bold">Turno</label>
+                            <input type="text" id="crudTurno" class="form-control form-control-sm text-uppercase" placeholder="MATUTINO">
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold text-guinda mb-0">Asignaturas y Calificaciones</h6>
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" id="btnAgregarMateriaCrud">
+                            <i class="bi bi-plus-lg me-1"></i>Agregar Materia
+                        </button>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered align-middle text-center mb-0">
+                            <thead class="table-light small">
+                            <tr>
+                                <th class="text-start" style="min-width: 210px;">Asignatura / Módulo *</th>
+                                <th style="min-width: 140px;">Docente</th>
+                                <th style="width: 64px;">P1</th>
+                                <th style="width: 64px;">P2</th>
+                                <th style="width: 64px;">P3</th>
+                                <th style="width: 60px;">A1</th>
+                                <th style="width: 60px;">A2</th>
+                                <th style="width: 60px;">A3</th>
+                                <th style="width: 68px;">Final</th>
+                                <th style="width: 68px;">T.A.</th>
+                                <th style="width: 42px;"></th>
+                            </tr>
+                            </thead>
+                            <tbody id="tbodyMateriasCrud"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-guinda px-4 fw-semibold">Guardar Boleta</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>

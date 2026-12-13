@@ -334,9 +334,11 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.DELETE, "/api/calendario/**").hasRole("ADMIN")
 
                 // --- MÓDULO CALIFICACIONES SISEEMS ---
-                .requestMatchers(HttpMethod.POST, "/api/calificaciones/importar-sabana").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.GET,  "/api/calificaciones/historial-importaciones").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.GET,  "/api/calificaciones/**").hasAnyRole("ADMIN", "ORIENTACION", "PREFECTO")
+                .requestMatchers(HttpMethod.GET,    "/api/calificaciones/historial-importaciones").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET,    "/api/calificaciones/**").hasAnyRole("ADMIN", "ORIENTACION", "PREFECTO")
+                .requestMatchers(HttpMethod.POST,   "/api/calificaciones", "/api/calificaciones/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT,    "/api/calificaciones/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/calificaciones/**").hasRole("ADMIN")
 
                 // --- MÓDULO PADRES DE FAMILIA ---
                 .requestMatchers("/api/padre/**", "/padre/**").hasRole("PADRE")
