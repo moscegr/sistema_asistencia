@@ -24,21 +24,97 @@
         .card-portal { border: none; border-radius: 16px; box-shadow: 0 4px 16px rgba(0,0,0,0.05); }
         .btn-mobile-full { width: auto; }
 
-        /* Previsualización de Documentos Oficiales */
-        .hoja-pase-preview {
-            width: 720px; max-width: 100%; background: #FFFAB9; border: 1.5px solid #c8b44a;
-            padding: 18px 22px; font-size: 11.5px; color: #000; box-shadow: 0 4px 15px rgba(0,0,0,0.12);
-            text-align: left; box-sizing: border-box;
+        /* Formatos Oficiales Idénticos a los Módulos Administrativos */
+        .bg-guinda { background-color: var(--guinda); color: white; }
+
+        /* === HOJA AMARILLA VECTORIAL (Pase de Salida) === */
+        .hoja-pase {
+            width: 720px; max-width: 100%; box-sizing: border-box; flex-shrink: 0;
+            background: #FFFAB9; border: 1.5px solid #c8b44a;
+            padding: 16px 20px 26px 20px; font-size: 11.5px; color: #000;
+            text-align: left; box-shadow: 0 3px 12px rgba(0,0,0,.22); overflow: visible;
         }
-        .hoja-justificante-preview {
-            width: 720px; max-width: 100%; background: #ffffff; border: 1px solid #d0d0d0;
-            padding: 22px 26px; font-size: 11pt; color: #111; box-shadow: 0 4px 15px rgba(0,0,0,0.12);
-            text-align: left; box-sizing: border-box; line-height: 1.4;
+        .hoja-pase .cabecera { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:8px; }
+        .hoja-pase .logo-izq { width:74px; flex-shrink:0; }
+        .hoja-pase .logo-izq img { width:74px; height:auto; display:block; }
+        .hoja-pase .texto-inst { flex:1; text-align:center; line-height:1.4; font-size:11px; color:#7b1b37; }
+        .hoja-pase .texto-inst .titulo-doc { font-style:italic; font-weight:bold; font-size:15px; margin-top:4px; }
+        .hoja-pase .logo-der { flex-shrink:0; display:flex; flex-direction:column; align-items:center; }
+        .hoja-pase .logo-der img { width:68px; height:auto; display:block; }
+        .hoja-pase .folio-caja { width:72px; margin-top:4px; }
+        .hoja-pase .folio-label { background:#7b1b37; color:#fff; font-weight:bold; font-size:10px; letter-spacing:2.5px; text-align:center; padding:2px 0; border:2px solid #7b1b37; }
+        .hoja-pase .folio-numero {
+            background:#fffde4; color:#7b1b37; font-weight:bold; font-size:20px; text-align:center;
+            letter-spacing:1px; border:2px solid #7b1b37; border-top:none; padding:1px 0; min-height:28px;
+            display:flex; align-items:center; justify-content:center;
         }
-        .hoja-incidencia-preview {
-            width: 720px; max-width: 100%; background: #ffffff; border: 1px solid #d0d0d0;
-            padding: 20px 24px; font-size: 10.5pt; color: #111; box-shadow: 0 4px 15px rgba(0,0,0,0.12);
-            text-align: left; box-sizing: border-box; line-height: 1.35;
+        .hoja-pase .fila-dest-fecha { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px; }
+        .hoja-pase .destinatario { font-weight:bold; font-size:11.5px; line-height:1.4; text-align: left; }
+        .hoja-pase .bloque-fecha { font-size:11.5px; display:flex; align-items:center; gap:5px; white-space:nowrap; }
+        .hoja-pase .bloque-fecha span { font-weight:bold; }
+        .hoja-pase .linea-dato { display:inline-block; border-bottom:1px solid #000; min-width:160px; vertical-align:bottom; padding-bottom: 1px; }
+        .hoja-pase .cuerpo { margin-bottom:4px; }
+        .hoja-pase .linea-cuerpo { font-size:11.5px; line-height:1.7; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px; margin-bottom:4px; }
+        .hoja-pase .linea-cuerpo .dato {
+            display:inline-block; border-bottom:1px solid #000; min-width:100px; font-size:11.5px; color:#000;
+            vertical-align:bottom; flex:1; max-width:420px; padding-bottom: 1px;
+        }
+        .hoja-pase .linea-cuerpo .dato-sm { min-width:55px; max-width:75px; }
+        .hoja-pase .linea-cuerpo .dato-med { min-width:90px; max-width:130px; }
+        .hoja-pase .linea-cuerpo .dato-lg { min-width:150px; max-width:280px; }
+        .hoja-pase .linea-cuerpo .dato-xl { min-width:300px; max-width:100%; }
+        .hoja-pase .linea-motivo { font-size:11.5px; line-height:1.7; display:flex; align-items:baseline; gap:4px; margin-bottom:6px; }
+        .hoja-pase .linea-motivo .dato-mot {
+            display:inline-block; border-bottom:1px solid #000; flex:1; color:#000;
+            vertical-align:bottom; padding-bottom: 1px; word-break: break-word; min-height: 16px;
+        }
+        .hoja-pase .observacion { font-weight: bold; text-decoration: underline; font-size: 10.5px; text-align: justify; margin: 10px 0 14px 0; line-height: 1.35; }
+        .hoja-pase .fila-firmas { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 26px; padding: 0 12px; page-break-inside: avoid; }
+        .hoja-pase .bloque-firma { width: 44%; text-align: center; display: flex; flex-direction: column; align-items: center; }
+        .hoja-pase .espacio-firma { height: 48px; width: 100%; }
+        .hoja-pase .linea-firma { width: 100%; height: 1.5px; background-color: #000; border-top: 1.5px solid #000; margin-bottom: 5px; }
+        .hoja-pase .etiqueta-firma { font-weight: bold; font-size: 11.5px; color: #000; line-height: 1.25; }
+        .hoja-pase .subetiqueta-firma { font-size: 10px; font-weight: 600; color: #333; margin-top: 2px; }
+
+        /* === FORMATO OFICIAL DE JUSTIFICANTE (216mm x 138.5mm por tanto) === */
+        .diseno-justificante-estilo {
+            width: 216mm; height: 138.5mm; max-height: 138.5mm; background: #ffffff;
+            font-family: 'Calibri', 'Segoe UI', Arial, sans-serif; color: #000;
+            box-sizing: border-box; overflow: hidden; padding: 5.5mm 14mm 4mm 14mm;
+            display: flex; flex-direction: column; justify-content: space-between;
+            position: relative; text-align: left;
+        }
+        .border-bottom-dark {
+            border-bottom: 1.5px solid #000; display: inline-block; min-width: 24px;
+            text-align: center; padding: 0 4px; line-height: 1.2;
+        }
+        .just-barra-institucional {
+            width: 100%; height: 4px;
+            background: linear-gradient(90deg, #5e1329 0%, #7b1b37 80%, #c59b6d 80%, #c59b6d 84%, #5e1329 84%, #5e1329 100%);
+            margin-bottom: 1.5mm;
+        }
+
+        /* === FORMATO OFICIAL DE INCIDENCIA (216mm x 279mm Carta) === */
+        .formato-incidencia-oficial {
+            width: 216mm; min-height: 279mm; box-sizing: border-box; background: #ffffff;
+            padding: 12mm 24mm 10mm 24mm; font-family: 'Calibri', 'Segoe UI', Arial, sans-serif;
+            color: #000000; position: relative; display: flex; flex-direction: column;
+            justify-content: space-between; text-align: left; flex-shrink: 0;
+        }
+        .fila-falta-item {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 2.2px 4px; border-bottom: 1px dotted #e0e0e0; line-height: 1.25; font-size: 8pt;
+        }
+        .fila-falta-item:last-child { border-bottom: none; }
+        .ovalo-falta {
+            width: 28px; height: 15px; border: 1.5px solid #333333; border-radius: 12px;
+            display: inline-flex; align-items: center; justify-content: center;
+            font-weight: 900; font-size: 8.5pt; color: transparent; user-select: none;
+            flex-shrink: 0; background: #ffffff;
+        }
+        .ovalo-falta.marcado {
+            color: #000000 !important; background-color: #fff9db !important;
+            border-color: #000000 !important; border-width: 2px !important;
         }
 
         @media (max-width: 767.98px) {
@@ -164,16 +240,16 @@
 
 <!-- Modal Visor de Documentos Oficiales (Pases, Justificantes, Incidencias) -->
 <div class="modal fade" id="modalDocumentoPadre" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" style="max-width: 820px;">
-        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" style="max-width: 900px;">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; max-height: 94vh;">
             <div class="modal-header border-0 bg-light">
                 <h6 class="modal-title fw-bold text-guinda" id="tituloModalDocumentoPadre">
                     <i class="bi bi-file-earmark-text me-2"></i>Vista Previa de Documento
                 </h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-            <div class="modal-body p-2 p-md-3 bg-light" style="overflow-x: auto;">
-                <div id="cuerpoModalDocumentoPadre" class="d-flex justify-content-center"></div>
+            <div class="modal-body p-2 p-md-3 bg-light" style="overflow-y: auto; overflow-x: hidden;">
+                <div id="cuerpoModalDocumentoPadre" class="d-flex justify-content-center align-items-start w-100"></div>
             </div>
             <div class="modal-footer border-0 bg-light justify-content-center flex-wrap gap-2">
                 <button type="button" class="btn btn-danger rounded-pill px-4" onclick="descargarPdfDocumentoPadre()">
