@@ -756,5 +756,35 @@ class PadreYCalificacionesTests {
             assertTrue(texto.contains("MATERIAS"));
             assertTrue(texto.contains("30531-0007-23FE"));
         }
+
+        // 4. Carta Vertical (height > width) y 1 sola página incluso con 8 materias
+        BoletaSemestral ochoMaterias = new BoletaSemestral();
+        ochoMaterias.setNoControl("26312051340551");
+        ochoMaterias.setPeriodo("SEMESTRAL 1 - 2026");
+        ochoMaterias.setCarrera("COMPONENTE BASICO Y PROPEDEUTICO");
+        ochoMaterias.setGrupo("1A");
+        ochoMaterias.setSemestre("1");
+        ochoMaterias.setTurno("VESPERTINO");
+        ochoMaterias.setNombreCompleto("BAYLON SANDOVAL NICOLAS");
+        List<MateriaCalificacion> lista8 = new java.util.ArrayList<>();
+        for (int i = 1; i <= 8; i++) {
+            MateriaCalificacion item = new MateriaCalificacion();
+            item.setNombreAsignatura("ASIGNATURA DE PRUEBA " + i + " CON NOMBRE LARGO DE PLAN DE ESTUDIOS");
+            item.setParcial1("8");
+            item.setParcial2("9");
+            item.setAsistencia1("24");
+            item.setAsistencia2("20");
+            item.setCalificacionFinal("9");
+            lista8.add(item);
+        }
+        ochoMaterias.setMaterias(lista8);
+        byte[] pdf8 = pdfService.generarBoletaPdf(ochoMaterias, al);
+        try (com.lowagie.text.pdf.PdfReader reader8 = new com.lowagie.text.pdf.PdfReader(pdf8)) {
+            assertEquals(1, reader8.getNumberOfPages());
+            com.lowagie.text.Rectangle rect = reader8.getPageSize(1);
+            assertTrue(rect.getHeight() > rect.getWidth(), "La boleta debe generarse en hoja Carta Vertical");
+            assertEquals(612f, rect.getWidth(), 1f);
+            assertEquals(792f, rect.getHeight(), 1f);
+        }
     }
 }

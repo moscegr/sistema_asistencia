@@ -61,21 +61,22 @@ public class BoletaPdfService {
         org.bson.Document cfgSistema = obtenerDocumentoConfigSistema();
 
         try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
-            Document document = new Document(PageSize.LETTER.rotate(), 34, 34, 24, 24);
+            // Hoja carta vertical; toda la boleta se compacta en la mitad superior (~138 mm / <= 396 pt)
+            Document document = new Document(PageSize.LETTER, 24, 24, 18, 18);
             PdfWriter.getInstance(document, baos);
             document.open();
 
             BaseFont bf = BaseFont.createFont(BaseFont.HELVETICA, BaseFont.CP1252, BaseFont.NOT_EMBEDDED);
             BaseFont bfBold = BaseFont.createFont(BaseFont.HELVETICA_BOLD, BaseFont.CP1252, BaseFont.NOT_EMBEDDED);
 
-            Font fTituloBarra = new Font(bfBold, 11, Font.NORMAL, Color.WHITE);
-            Font fMetaLabel = new Font(bfBold, 8, Font.NORMAL, Color.BLACK);
-            Font fMetaVal = new Font(bf, 8, Font.NORMAL, Color.BLACK);
-            Font fTablaHeader = new Font(bfBold, 8, Font.NORMAL, Color.BLACK);
-            Font fTablaData = new Font(bf, 8, Font.NORMAL, Color.BLACK);
-            Font fTablaAlerta = new Font(bfBold, 8, Font.NORMAL, COLOR_ALERTA_TEXTO);
-            Font fFirma = new Font(bf, 8.5f, Font.NORMAL, Color.BLACK);
-            Font fPie = new Font(bf, 7, Font.ITALIC, new Color(90, 90, 90));
+            Font fTituloBarra = new Font(bfBold, 9.5f, Font.NORMAL, Color.WHITE);
+            Font fMetaLabel = new Font(bfBold, 7f, Font.NORMAL, Color.BLACK);
+            Font fMetaVal = new Font(bf, 7f, Font.NORMAL, Color.BLACK);
+            Font fTablaHeader = new Font(bfBold, 6.8f, Font.NORMAL, Color.BLACK);
+            Font fTablaData = new Font(bf, 6.8f, Font.NORMAL, Color.BLACK);
+            Font fTablaAlerta = new Font(bfBold, 6.8f, Font.NORMAL, COLOR_ALERTA_TEXTO);
+            Font fFirma = new Font(bf, 7.5f, Font.NORMAL, Color.BLACK);
+            Font fPie = new Font(bf, 6f, Font.ITALIC, new Color(90, 90, 90));
 
             // 1. Logo SEP superior izquierdo
             agregarLogoSep(document);
@@ -83,15 +84,15 @@ public class BoletaPdfService {
             // 2. Barra gris oscura "BOLETA DE CALIFICACIONES"
             PdfPTable barra = new PdfPTable(1);
             barra.setWidthPercentage(100);
-            barra.setSpacingBefore(6);
-            barra.setSpacingAfter(6);
+            barra.setSpacingBefore(3);
+            barra.setSpacingAfter(4);
             PdfPCell cBarra = new PdfPCell(new Phrase("BOLETA DE CALIFICACIONES", fTituloBarra));
             cBarra.setBackgroundColor(COLOR_BARRA_TITULO);
             cBarra.setHorizontalAlignment(Element.ALIGN_CENTER);
             cBarra.setVerticalAlignment(Element.ALIGN_MIDDLE);
             cBarra.setBorder(Rectangle.NO_BORDER);
-            cBarra.setPaddingTop(5);
-            cBarra.setPaddingBottom(6);
+            cBarra.setPaddingTop(3.5f);
+            cBarra.setPaddingBottom(4f);
             barra.addCell(cBarra);
             document.add(barra);
 
@@ -120,9 +121,9 @@ public class BoletaPdfService {
             String generacionFmt = resolverGeneracion(boleta.getGeneracion(), ncRes);
 
             PdfPTable meta = new PdfPTable(new float[]{60f, 40f});
-            meta.setWidthPercentage(94);
+            meta.setWidthPercentage(98);
             meta.setHorizontalAlignment(Element.ALIGN_CENTER);
-            meta.setSpacingAfter(10);
+            meta.setSpacingAfter(5);
 
             PdfPCell rowSub = celdaMeta(lineaMeta("SUBSISTEMA: ", subsistema, fMetaLabel, fMetaVal));
             rowSub.setColspan(2);
@@ -153,11 +154,11 @@ public class BoletaPdfService {
             List<MateriaCalificacion> materias = boleta.getMaterias();
             boolean tieneClaves = tieneClavesMateria(materias);
             float[] widths = tieneClaves
-                    ? new float[]{16f, 40f, 6.2f, 6.2f, 6.2f, 6.2f, 6.2f, 6.2f, 6.8f}
-                    : new float[]{5.5f, 50.5f, 6.2f, 6.2f, 6.2f, 6.2f, 6.2f, 6.2f, 6.8f};
+                    ? new float[]{17f, 38f, 6.4f, 6.4f, 6.4f, 6.4f, 6.4f, 6.4f, 6.6f}
+                    : new float[]{5.5f, 49.5f, 6.4f, 6.4f, 6.4f, 6.4f, 6.4f, 6.4f, 6.6f};
 
             PdfPTable tabla = new PdfPTable(widths);
-            tabla.setWidthPercentage(96);
+            tabla.setWidthPercentage(100);
             tabla.setHorizontalAlignment(Element.ALIGN_CENTER);
             tabla.setHeaderRows(1);
 
@@ -201,8 +202,8 @@ public class BoletaPdfService {
 
             // 5. Firma del Director (nombre + imagen de firma desde configuración) + QR de verificación
             PdfPTable footer = new PdfPTable(new float[]{20f, 60f, 20f});
-            footer.setWidthPercentage(96);
-            footer.setSpacingBefore(18);
+            footer.setWidthPercentage(100);
+            footer.setSpacingBefore(8);
 
             PdfPCell cIzq = new PdfPCell();
             cIzq.setBorder(Rectangle.NO_BORDER);
@@ -218,18 +219,18 @@ public class BoletaPdfService {
 
             Paragraph pDir = new Paragraph(nombreDirector, fFirma);
             pDir.setAlignment(Element.ALIGN_CENTER);
-            pDir.setSpacingAfter(firmaImg != null ? 4f : 18f);
+            pDir.setSpacingAfter(firmaImg != null ? 2f : 12f);
             cCentro.addElement(pDir);
 
             if (firmaImg != null) {
-                firmaImg.scaleToFit(135f, 42f);
+                firmaImg.scaleToFit(105f, 28f);
                 firmaImg.setAlignment(Element.ALIGN_CENTER);
                 cCentro.addElement(firmaImg);
             }
 
-            Paragraph pLinea = new Paragraph("________________________________________", fFirma);
+            Paragraph pLinea = new Paragraph("____________________________________", fFirma);
             pLinea.setAlignment(Element.ALIGN_CENTER);
-            pLinea.setSpacingAfter(2);
+            pLinea.setSpacingAfter(1.5f);
             Paragraph pCargo = new Paragraph("EL DIRECTOR DEL PLANTEL", fFirma);
             pCargo.setAlignment(Element.ALIGN_CENTER);
             cCentro.addElement(pLinea);
@@ -242,7 +243,7 @@ public class BoletaPdfService {
             cQr.setVerticalAlignment(Element.ALIGN_MIDDLE);
             Image qrImg = generarImagenQr(boleta);
             if (qrImg != null) {
-                qrImg.scaleAbsolute(52, 52);
+                qrImg.scaleAbsolute(42, 42);
                 qrImg.setAlignment(Element.ALIGN_RIGHT);
                 cQr.addElement(qrImg);
             }
@@ -257,7 +258,7 @@ public class BoletaPdfService {
                             (boleta.getPromedioGeneral() != null ? "  |  Promedio calculado: " + boleta.getPromedioGeneral() : ""),
                     fPie);
             pLeyenda.setAlignment(Element.ALIGN_CENTER);
-            pLeyenda.setSpacingBefore(6);
+            pLeyenda.setSpacingBefore(4);
             document.add(pLeyenda);
 
             document.close();
@@ -384,7 +385,7 @@ public class BoletaPdfService {
                     byte[] imgBytes = is.readAllBytes();
                     if (imgBytes.length > 0) {
                         Image logo = Image.getInstance(imgBytes);
-                        logo.scaleToFit(140, 42);
+                        logo.scaleToFit(105, 28);
                         logo.setAlignment(Element.ALIGN_LEFT);
                         document.add(logo);
                         return;
@@ -410,8 +411,8 @@ public class BoletaPdfService {
     private PdfPCell celdaMeta(Phrase phrase) {
         PdfPCell c = new PdfPCell(phrase);
         c.setBorder(Rectangle.NO_BORDER);
-        c.setPaddingTop(1.2f);
-        c.setPaddingBottom(1.2f);
+        c.setPaddingTop(0.7f);
+        c.setPaddingBottom(0.7f);
         c.setPaddingLeft(2f);
         c.setPaddingRight(2f);
         return c;
@@ -419,7 +420,7 @@ public class BoletaPdfService {
 
     private Paragraph lineaMeta(String etiqueta, String valor, Font fLabel, Font fVal) {
         Paragraph p = new Paragraph();
-        p.setLeading(10.5f);
+        p.setLeading(8.8f);
         p.add(new Phrase(etiqueta, fLabel));
         p.add(new Phrase(valor, fVal));
         return p;
@@ -430,9 +431,9 @@ public class BoletaPdfService {
         cell.setBackgroundColor(Color.WHITE);
         cell.setHorizontalAlignment(align);
         cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-        cell.setBorderWidth(0.8f);
+        cell.setBorderWidth(0.7f);
         cell.setBorderColor(Color.BLACK);
-        cell.setPadding(4.5f);
+        cell.setPadding(3f);
         tabla.addCell(cell);
     }
 
@@ -441,9 +442,9 @@ public class BoletaPdfService {
         cell.setBackgroundColor(bg);
         cell.setHorizontalAlignment(align);
         cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-        cell.setBorderWidth(0.6f);
+        cell.setBorderWidth(0.5f);
         cell.setBorderColor(Color.BLACK);
-        cell.setPadding(4f);
+        cell.setPadding(2.6f);
         tabla.addCell(cell);
     }
 

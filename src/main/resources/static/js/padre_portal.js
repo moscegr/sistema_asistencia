@@ -183,11 +183,9 @@ function renderizarExpedienteHijo() {
 
 function renderizarTabBoleta() {
     const cont = document.getElementById('contenidoBoletaPadre');
-    const btnTop = document.getElementById('btnDescargarBoletaTop');
     const boletas = expedienteActual.boletas || [];
 
     if (boletas.length === 0) {
-        btnTop?.classList.add('d-none');
         cont.innerHTML = `<div class="text-center py-4 text-muted">
             <i class="bi bi-journal-x fs-1 d-block mb-2"></i>
             Aún no hay boletas de calificaciones cargadas desde SISEEMS para este alumno.
@@ -199,10 +197,6 @@ function renderizarTabBoleta() {
     const ncRuta = hijoSeleccionado || b.noControl;
     const urlPdf = `/api/padre/hijos/${encodeURIComponent(ncRuta)}/boleta.pdf?periodo=${encodeURIComponent(b.periodo)}`;
     const urlPdfInline = `${urlPdf}&inline=true`;
-    if (btnTop) {
-        btnTop.classList.remove('d-none');
-        btnTop.onclick = () => window.open(urlPdfInline, '_blank');
-    }
 
     const opts = boletas.map((item, i) =>
         `<option value="${i}" ${i === periodoBoletaIdx ? 'selected' : ''}>${esc(item.periodo)} — ${esc(item.semestre || '')}° ${esc(item.grupo || '')}</option>`
@@ -502,19 +496,6 @@ function verDocumentoPasePadre(idx) {
     abrirModalDocumentoPadre(`Pase de Salida Individual - Folio ${folio}`, html, `Pase_Salida_${folio}`, 'pase');
 }
 
-function construirHojaDobleJustificanteHtml(htmlTanto) {
-    return `
-        <div class="hoja-doble-justificante" style="width:216mm;height:279mm;max-height:279mm;background:#ffffff;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;overflow:hidden;font-family:'Calibri','Segoe UI',Arial,sans-serif;">
-            ${htmlTanto}
-            <div style="width:216mm;height:1.4mm;display:flex;align-items:center;justify-content:space-between;padding:0 6mm;box-sizing:border-box;">
-                <span style="font-size:8pt;color:#666;line-height:1;padding-right:4px;">&#9986;</span>
-                <div style="flex-grow:1;border-top:1.5px dashed #666666;height:0;"></div>
-                <span style="font-size:8pt;color:#666;line-height:1;padding-left:4px;">&#9986;</span>
-            </div>
-            ${htmlTanto}
-        </div>`;
-}
-
 function verDocumentoJustificantePadre(idx) {
     const j = (expedienteActual?.justificantes || [])[idx];
     if (!j) return;
@@ -617,8 +598,7 @@ function verDocumentoJustificantePadre(idx) {
             </div>
         </div>`;
 
-    const htmlDoble = construirHojaDobleJustificanteHtml(htmlTanto);
-    abrirModalDocumentoPadre(`Justificante de Inasistencias - Folio ${folio}`, htmlDoble, `Justificante_${folio}`, 'justificante');
+    abrirModalDocumentoPadre(`Justificante de Inasistencias - Folio ${folio}`, htmlTanto, `Justificante_${folio}`, 'justificante');
 }
 
 function verDocumentoIncidenciaPadre(idx) {
