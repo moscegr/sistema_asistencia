@@ -23,6 +23,9 @@ public class AlumnoController {
     @Autowired
     private MongoTemplate mongoTemplate;
 
+    @Autowired(required = false)
+    private com.cbtis134.sistema.service.PadreFamiliaService padreFamiliaService;
+
     @GetMapping
     public ResponseEntity<List<Alumno>> obtenerTodos() {
         List<Alumno> lista = alumnoRepository.findAll();
@@ -332,11 +335,16 @@ public class AlumnoController {
                 existente = alumnoRepository.findFirstByNcontrolOrMatricula(cleanKey, cleanKey).orElse(null);
             }
         }
+        String telAnterior = existente != null ? existente.getTeltutor() : null;
         if (existente != null) {
             preservarMultimediaExistente(alumno, existente);
         }
         sanitizarAlumno(alumno);
-        return alumnoRepository.save(alumno);
+        Alumno guardado = alumnoRepository.save(alumno);
+        if (padreFamiliaService != null) {
+            padreFamiliaService.sincronizarAlumnoHaciaTutor(guardado, telAnterior);
+        }
+        return guardado;
     }
 
     @PatchMapping("/{matricula}/estado")
@@ -407,10 +415,15 @@ public class AlumnoController {
     public ResponseEntity<Alumno> actualizar(@PathVariable String id, @RequestBody Alumno alumnoActualizado) {
         return alumnoRepository.findById(id)
                 .map(existente -> {
+                    String telAnterior = existente.getTeltutor();
                     preservarMultimediaExistente(alumnoActualizado, existente);
                     sanitizarAlumno(alumnoActualizado);
                     alumnoActualizado.setId(id);
-                    return ResponseEntity.ok(alumnoRepository.save(alumnoActualizado));
+                    Alumno guardado = alumnoRepository.save(alumnoActualizado);
+                    if (padreFamiliaService != null) {
+                        padreFamiliaService.sincronizarAlumnoHaciaTutor(guardado, telAnterior);
+                    }
+                    return ResponseEntity.ok(guardado);
                 })
                 .orElse(ResponseEntity.notFound().build());
     }

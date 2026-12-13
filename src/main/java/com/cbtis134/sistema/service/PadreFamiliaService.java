@@ -250,4 +250,157 @@ public class PadreFamiliaService {
         }
         return nc.toUpperCase(Locale.ROOT);
     }
+
+    public void aplicarDatosTutorEnAlumno(Alumno alumno, String nombreTutor, String telTutor) {
+        if (alumno == null) return;
+        String nombreLimpio = nombreTutor != null ? nombreTutor.trim().toUpperCase(Locale.ROOT) : "";
+        String tel10 = normalizarTelefono10(telTutor);
+        if (!nombreLimpio.isBlank()) {
+            alumno.setNombretutor(nombreLimpio);
+        }
+        if (tel10 != null) {
+            alumno.setTeltutor(tel10);
+        }
+        if (alumno.getTutor() != null) {
+            Map<String, Object> tutorMap = new LinkedHashMap<>(alumno.getTutor());
+            if (!nombreLimpio.isBlank()) {
+                tutorMap.put("nombre", nombreLimpio);
+            }
+            if (tel10 != null) {
+                tutorMap.put("telefono", tel10);
+            }
+            alumno.setTutor(tutorMap);
+        }
+    }
+
+    public void sincronizarTutorEnAlumno(PadreFamilia padre, Alumno alumno) {
+        if (padre == null || alumno == null) return;
+        aplicarDatosTutorEnAlumno(alumno, padre.getNombre(), padre.getTelefono());
+        alumnoRepository.save(alumno);
+    }
+
+    public void sincronizarTutorHaciaAlumnos(PadreFamilia padre) {
+        if (padre == null || padre.getHijosNcontrol() == null) return;
+        for (String nc : padre.getHijosNcontrol()) {
+            if (nc == null || nc.isBlank()) continue;
+            buscarAlumnoPorNcontrol(nc).ifPresent(al -> sincronizarTutorEnAlumno(padre, al));
+        }
+    }
+
+    public void sincronizarAlumnoHaciaTutor(Alumno alumno, String telAnterior) {
+        if (alumno == null) return;
+        String ncontrol = obtenerNcontrolCanonico(alumno, null);
+        String matricula = alumno.getMatricula() != null ? alumno.getMatricula().trim().toUpperCase(Locale.ROOT) : "";
+        String nuevoNombre = alumno.getNombretutor() != null ? alumno.getNombretutor().trim().toUpperCase(Locale.ROOT) : "";
+        String nuevoTel10 = normalizarTelefono10(alumno.getTeltutor());
+        String viejoTel10 = normalizarTelefono10(telAnterior);
+
+        if (nuevoNombre.isBlank() && nuevoTel10 == null) {
+            return;
+        }
+
+        Map<String, PadreFamilia> vinculados = new LinkedHashMap<>();
+        if (!ncontrol.isBlank()) {
+            List<PadreFamilia> porNc = padreRepository.findByHijosNcontrolContaining(ncontrol);
+            if (porNc != null) {
+                for (PadreFamilia p : porNc) {
+                    if (p != null) vinculados.put(keyPadre(p), p);
+                }
+            }
+        }
+        if (!matricula.isBlank() && !matricula.equals(ncontrol)) {
+            List<PadreFamilia> porMat = padreRepository.findByHijosNcontrolContaining(matricula);
+            if (porMat != null) {
+                for (PadreFamilia p : porMat) {
+                    if (p != null) vinculados.put(keyPadre(p), p);
+                }
+            }
+        }
+        if (vinculados.isEmpty() && viejoTel10 != null) {
+            padreRepository.findByTelefono(viejoTel10).ifPresent(p -> vinculados.put(keyPadre(p), p));
+        }
+        if (vinculados.isEmpty() && nuevoTel10 != null) {
+            padreRepository.findByTelefono(nuevoTel10).ifPresent(p -> vinculados.put(keyPadre(p), p));
+        }
+
+        for (PadreFamilia padre : vinculados.values()) {
+            if (nuevoTel10 != null && !nuevoTel10.equals(padre.getTelefono())) {
+                Optional<PadreFamilia> duenoNuevo = padreRepository.findByTelefono(nuevoTel10);
+                if (duenoNuevo.isPresent() && !Objects.equals(duenoNuevo.get().getId(), padre.getId())) {
+                    List<String> hijosOrigen = new ArrayList<>();
+                    for (String h : padre.getHijosNcontrol()) {
+                        String hu = h != null ? h.trim().toUpperCase(Locale.ROOT) : "";
+                        if (!hu.equals(ncontrol) && (matricula.isBlank() || !hu.equals(matricula))) {
+                            hijosOrigen.add(h);
+                        }
+                    }
+                    padre.setHijosNcontrol(hijosOrigen);
+                    padreRepository.save(padre);
+
+                    PadreFamilia destino = duenoNuevo.get();
+                    boolean agregado = false;
+                    if (!ncontrol.isBlank() && destino.getHijosNcontrol().stream().noneMatch(h -> h.equalsIgnoreCase(ncontrol))) {
+                        List<String> hijosDest = new ArrayList<>(destino.getHijosNcontrol());
+                        hijosDest.add(ncontrol);
+                        destino.setHijosNcontrol(hijosDest);
+                        agregado = true;
+                    }
+                    boolean cambioNombreDest = !nuevoNombre.isBlank() && !nuevoNombre.equals(destino.getNombre());
+                    if (cambioNombreDest) {
+                        destino.setNombre(nuevoNombre);
+                    }
+                    if (agregado || cambioNombreDest) {
+                        destino = padreRepository.save(destino);
+                    }
+                    if (cambioNombreDest) {
+                        sincronizarHermanos(destino, ncontrol);
+                    }
+                } else {
+                    padre.setTelefono(nuevoTel10);
+                    if (!nuevoNombre.isBlank()) {
+                        padre.setNombre(nuevoNombre);
+                    }
+                    if (!ncontrol.isBlank() && padre.getHijosNcontrol().stream().noneMatch(h -> h.equalsIgnoreCase(ncontrol))) {
+                        List<String> hijos = new ArrayList<>(padre.getHijosNcontrol());
+                        hijos.add(ncontrol);
+                        padre.setHijosNcontrol(hijos);
+                    }
+                    PadreFamilia guardado = padreRepository.save(padre);
+                    sincronizarHermanos(guardado, ncontrol);
+                }
+            } else {
+                boolean cambioNombre = !nuevoNombre.isBlank() && !nuevoNombre.equals(padre.getNombre());
+                boolean faltaHijo = !ncontrol.isBlank() && padre.getHijosNcontrol().stream().noneMatch(h -> h.equalsIgnoreCase(ncontrol));
+                if (cambioNombre) {
+                    padre.setNombre(nuevoNombre);
+                }
+                if (faltaHijo) {
+                    List<String> hijos = new ArrayList<>(padre.getHijosNcontrol());
+                    hijos.add(ncontrol);
+                    padre.setHijosNcontrol(hijos);
+                }
+                if (cambioNombre || faltaHijo) {
+                    PadreFamilia guardado = padreRepository.save(padre);
+                    if (cambioNombre) {
+                        sincronizarHermanos(guardado, ncontrol);
+                    }
+                }
+            }
+        }
+    }
+
+    private void sincronizarHermanos(PadreFamilia padre, String ncontrolOmitir) {
+        if (padre == null || padre.getHijosNcontrol() == null) return;
+        for (String nc : padre.getHijosNcontrol()) {
+            if (nc == null || nc.isBlank()) continue;
+            if (ncontrolOmitir != null && !ncontrolOmitir.isBlank() && nc.trim().equalsIgnoreCase(ncontrolOmitir.trim())) {
+                continue;
+            }
+            buscarAlumnoPorNcontrol(nc).ifPresent(al -> sincronizarTutorEnAlumno(padre, al));
+        }
+    }
+
+    private String keyPadre(PadreFamilia p) {
+        return p.getId() != null ? p.getId() : ("tel:" + p.getTelefono());
+    }
 }

@@ -1,5 +1,7 @@
 let timerPadre = null;
 let padresListaCache = [];
+let padreHijosActual = null;
+let alumnoEncontradoVincular = null;
 
 function escP(s) {
     return String(s ?? '').replace(/[&<>"']/g, c => ({
@@ -18,6 +20,22 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('formPadreCrud')?.addEventListener('submit', guardarPadreCrud);
     document.getElementById('padreTel')?.addEventListener('input', (e) => {
         e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10);
+    });
+    document.getElementById('btnBuscarAlumnoVincular')?.addEventListener('click', buscarAlumnoParaVincular);
+    const inputBuscarHijo = document.getElementById('inputBuscarHijoVincular');
+    inputBuscarHijo?.addEventListener('input', () => {
+        alumnoEncontradoVincular = null;
+        const preview = document.getElementById('previewAlumnoVincular');
+        if (preview) {
+            preview.innerHTML = '';
+            preview.classList.add('d-none');
+        }
+    });
+    inputBuscarHijo?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            buscarAlumnoParaVincular();
+        }
     });
 });
 
@@ -38,11 +56,15 @@ async function cargarPadres() {
         }
 
         tbody.innerHTML = padresListaCache.map(p => {
-            const hijosHtml = (p.hijosNcontrol || []).map(h =>
-                `<span class="badge bg-light text-dark border me-1 mb-1">${escP(h)}
-                    <button type="button" class="btn-close ms-1" style="font-size:0.55rem;" onclick="desvincularHijo('${escP(p.id)}','${escP(h)}')" title="Desvincular"></button>
-                </span>`
-            ).join('') || '<span class="text-muted small">Sin hijos</span>';
+            const hijosLista = Array.isArray(p.hijosNcontrol) ? p.hijosNcontrol : [];
+            const hijosHtml = hijosLista.length
+                ? `<button type="button" class="btn btn-link p-0 text-decoration-none text-start" onclick="abrirModalHijosPadre('${escP(p.id)}')" title="Ver datos de hijos, vincular o desvincular">
+                        ${hijosLista.map(h => `<span class="badge bg-light text-dark border me-1 mb-1">${escP(h)}</span>`).join('')}
+                        <span class="badge bg-secondary-subtle text-dark border ms-1"><i class="bi bi-eye me-1"></i>Ver (${hijosLista.length})</span>
+                   </button>`
+                : `<button type="button" class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2" onclick="abrirModalHijosPadre('${escP(p.id)}')" title="Buscar y vincular alumno">
+                        <i class="bi bi-person-plus me-1"></i>Vincular hijo
+                   </button>`;
 
             return `
                 <tr>
@@ -55,14 +77,11 @@ async function cargarPadres() {
                     </td>
                     <td>
                         <div class="d-flex justify-content-center gap-1 flex-wrap">
-                            <button class="btn btn-sm btn-outline-secondary rounded-pill" onclick="abrirModalFormPadre('${escP(p.id)}')" title="Editar cuenta">
+                            <button class="btn btn-sm btn-outline-secondary rounded-pill" onclick="abrirModalFormPadre('${escP(p.id)}')" title="Editar cuenta y contraseña">
                                 <i class="bi bi-pencil-fill"></i>
                             </button>
-                            <button class="btn btn-sm btn-outline-primary rounded-pill" onclick="vincularManual('${escP(p.id)}')" title="Vincular No. Control">
-                                <i class="bi bi-person-plus"></i>
-                            </button>
-                            <button class="btn btn-sm btn-outline-warning text-dark rounded-pill" onclick="resetPassword('${escP(p.id)}','${escP(p.telefono)}')" title="Restablecer contraseña">
-                                <i class="bi bi-key"></i>
+                            <button class="btn btn-sm btn-outline-primary rounded-pill" onclick="abrirModalHijosPadre('${escP(p.id)}')" title="Hijos vinculados (ver, agregar o eliminar)">
+                                <i class="bi bi-people-fill"></i>
                             </button>
                             <button class="btn btn-sm ${p.activo ? 'btn-outline-warning text-dark' : 'btn-outline-success'} rounded-pill" onclick="toggleEstatus('${escP(p.id)}', ${!p.activo})">
                                 ${p.activo ? 'Desactivar' : 'Activar'}
@@ -88,64 +107,218 @@ async function toggleEstatus(id, activo) {
     if (res.ok) cargarPadres();
 }
 
-async function resetPassword(id, telefono) {
-    const { value: passwordNueva } = await Swal.fire({
-        title: `Nueva contraseña para ${telefono}`,
-        input: 'text',
-        inputPlaceholder: 'Mínimo 8 caracteres',
-        showCancelButton: true,
-        confirmButtonColor: '#7b1b37'
-    });
-    if (!passwordNueva) return;
-    const res = await fetch(`/api/admin/padres/${encodeURIComponent(id)}/reset-password`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ passwordNueva })
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok) {
-        Swal.fire('Listo', data.mensaje || 'Contraseña restablecida.', 'success');
-    } else {
-        Swal.fire('Error', data.error || 'No se pudo actualizar.', 'error');
+async function abrirModalHijosPadre(padreId) {
+    const padre = padresListaCache.find(item => item.id === padreId);
+    if (!padre) return;
+    padreHijosActual = padre;
+    alumnoEncontradoVincular = null;
+
+    const subEl = document.getElementById('modalHijosSubtitulo');
+    if (subEl) {
+        subEl.textContent = `Tutor: ${padre.nombre || '—'} • Tel: ${padre.telefono || '—'}`;
+    }
+    const input = document.getElementById('inputBuscarHijoVincular');
+    if (input) input.value = '';
+    const preview = document.getElementById('previewAlumnoVincular');
+    if (preview) {
+        preview.innerHTML = '';
+        preview.classList.add('d-none');
+    }
+
+    const modalEl = document.getElementById('modalHijosPadre');
+    if (modalEl && window.bootstrap) {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+    await cargarHijosDePadre(padreId);
+}
+
+async function cargarHijosDePadre(padreId) {
+    const cont = document.getElementById('contenedorHijosVinculados');
+    if (!cont) return;
+    cont.innerHTML = '<div class="text-muted small py-3 text-center border rounded-3">Cargando información de hijos...</div>';
+
+    try {
+        const res = await fetch(`/api/admin/padres/${encodeURIComponent(padreId)}/hijos`);
+        if (!res.ok) throw new Error('Error consultando hijos');
+        const data = await res.json();
+        if (data.padre) {
+            padreHijosActual = data.padre;
+            const subEl = document.getElementById('modalHijosSubtitulo');
+            if (subEl) {
+                subEl.textContent = `Tutor: ${data.padre.nombre || '—'} • Tel: ${data.padre.telefono || '—'}`;
+            }
+        }
+        const hijos = Array.isArray(data.hijos) ? data.hijos : [];
+        if (!hijos.length) {
+            cont.innerHTML = '<div class="text-muted small py-3 text-center border rounded-3 bg-light">Esta cuenta aún no tiene hijos vinculados.</div>';
+            return;
+        }
+
+        cont.innerHTML = hijos.map(h => {
+            const gradoGrupoTurno = [
+                h.grado ? `${escP(h.grado)}°` : '',
+                h.grupo ? escP(h.grupo) : '',
+                h.turno ? `• ${escP(h.turno)}` : ''
+            ].filter(Boolean).join(' ');
+            const nombreSeguro = escP(h.nombreCompleto || h.ncontrol);
+            return `
+                <div class="border rounded-3 p-3 bg-white shadow-sm d-flex justify-content-between align-items-start gap-3 flex-wrap">
+                    <div class="flex-grow-1" style="min-width: 240px;">
+                        <div class="fw-bold text-guinda mb-1">${nombreSeguro}</div>
+                        <div class="small text-muted d-flex flex-wrap gap-3">
+                            <span><b>No. Control:</b> ${escP(h.ncontrol)}</span>
+                            ${h.curp ? `<span><b>CURP:</b> ${escP(h.curp)}</span>` : ''}
+                            ${h.especialidad ? `<span><b>Carrera:</b> ${escP(h.especialidad)}</span>` : ''}
+                            ${gradoGrupoTurno ? `<span><b>Grupo:</b> ${gradoGrupoTurno}</span>` : ''}
+                        </div>
+                        ${h.encontrado ? `<div class="small text-secondary mt-1">
+                            <b>Tutor en ficha del alumno:</b> ${escP(h.nombretutor || 'Sin nombre')} (${escP(h.teltutor || 'Sin teléfono')})
+                        </div>` : `<div class="small text-warning mt-1">No se encontró expediente activo con este número de control en alumnos.</div>`}
+                    </div>
+                    <div>
+                        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3"
+                                onclick="desvincularHijoDesdeModal('${escP(padreId)}','${escP(h.ncontrol)}','${nombreSeguro}')">
+                            <i class="bi bi-trash3 me-1"></i>Eliminar
+                        </button>
+                    </div>
+                </div>`;
+        }).join('');
+    } catch (err) {
+        console.error(err);
+        cont.innerHTML = '<div class="text-danger small py-3 text-center border rounded-3">No se pudieron cargar los datos de los hijos vinculados.</div>';
     }
 }
 
-async function vincularManual(id) {
-    const { value: ncontrol } = await Swal.fire({
-        title: 'Vincular alumno manualmente',
-        input: 'text',
-        inputPlaceholder: 'Número de Control',
-        showCancelButton: true,
-        confirmButtonColor: '#7b1b37'
-    });
+async function buscarAlumnoParaVincular() {
+    const nc = (document.getElementById('inputBuscarHijoVincular')?.value || '').trim().toUpperCase();
+    const preview = document.getElementById('previewAlumnoVincular');
+    if (!preview) return;
+
+    if (!nc) {
+        alumnoEncontradoVincular = null;
+        preview.classList.remove('d-none');
+        preview.innerHTML = '<div class="alert alert-warning small mb-0">Ingresa un Número de Control antes de buscar.</div>';
+        return;
+    }
+
+    preview.classList.remove('d-none');
+    preview.innerHTML = '<div class="text-muted small p-3 border rounded-3">Buscando alumno en Control Escolar...</div>';
+
+    try {
+        const res = await fetch(`/api/alumnos/ncontrol/${encodeURIComponent(nc)}`);
+        if (!res.ok) {
+            alumnoEncontradoVincular = null;
+            preview.innerHTML = '<div class="alert alert-danger small mb-0">No se encontró ningún alumno con ese Número de Control.</div>';
+            return;
+        }
+        const al = await res.json();
+        alumnoEncontradoVincular = al;
+
+        const ncCanonico = String(al.ncontrol || al.matricula || nc).trim().toUpperCase();
+        const nombreAl = [al.nombre, al.apepat || al.primerApellido, al.apemat || al.segundoApellido].filter(Boolean).join(' ') || 'Sin nombre';
+        const gradoGrupoTurno = [
+            (al.grado || al.semestre) ? `${escP(al.grado || al.semestre)}°` : '',
+            al.grupo ? escP(al.grupo) : '',
+            al.turno ? `• ${escP(al.turno)}` : ''
+        ].filter(Boolean).join(' ');
+        const yaVinculado = (padreHijosActual?.hijosNcontrol || []).some(h => String(h).trim().toUpperCase() === ncCanonico);
+
+        preview.innerHTML = `
+            <div class="border rounded-3 p-3 bg-light">
+                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+                    <div>
+                        <span class="badge bg-success mb-1">Alumno encontrado</span>
+                        <div class="fw-bold text-guinda fs-6">${escP(nombreAl)}</div>
+                    </div>
+                    <span class="badge bg-white text-dark border px-2 py-1">No. Control: ${escP(ncCanonico)}</span>
+                </div>
+                <div class="small text-muted d-flex flex-wrap gap-3 mb-2">
+                    ${al.curp ? `<span><b>CURP:</b> ${escP(al.curp)}</span>` : ''}
+                    ${al.especialidad ? `<span><b>Carrera:</b> ${escP(al.especialidad)}</span>` : ''}
+                    ${gradoGrupoTurno ? `<span><b>Grupo:</b> ${gradoGrupoTurno}</span>` : ''}
+                    <span><b>Tutor actual en alumno:</b> ${escP(al.nombretutor || 'Sin registrar')} (${escP(al.teltutor || 'Sin teléfono')})</span>
+                </div>
+                <div class="alert alert-info py-2 px-3 small mb-3">
+                    <i class="bi bi-arrow-left-right me-1"></i>
+                    Al confirmar el vínculo, los datos del tutor en la ficha del alumno cambiarán a:
+                    <b>${escP(padreHijosActual?.nombre || '')}</b> • Tel: <b>${escP(padreHijosActual?.telefono || '')}</b>.
+                </div>
+                <div class="text-end">
+                    ${yaVinculado
+                        ? '<button type="button" class="btn btn-secondary btn-sm rounded-pill px-3" disabled>Este alumno ya está vinculado a este tutor</button>'
+                        : `<button type="button" id="btnConfirmarVincularHijo" class="btn btn-guinda btn-sm rounded-pill px-4 fw-bold">
+                                <i class="bi bi-link-45deg me-1"></i>Confirmar y Vincular Alumno
+                           </button>`}
+                </div>
+            </div>`;
+
+        document.getElementById('btnConfirmarVincularHijo')?.addEventListener('click', confirmarVincularHijo);
+    } catch (err) {
+        console.error(err);
+        alumnoEncontradoVincular = null;
+        preview.innerHTML = '<div class="alert alert-danger small mb-0">Error al consultar los datos del alumno.</div>';
+    }
+}
+
+async function confirmarVincularHijo() {
+    if (!padreHijosActual || !alumnoEncontradoVincular) return;
+    const ncontrol = String(alumnoEncontradoVincular.ncontrol || alumnoEncontradoVincular.matricula || '').trim();
     if (!ncontrol) return;
-    const res = await fetch(`/api/admin/padres/${encodeURIComponent(id)}/vincular`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ncontrol })
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok) {
-        Swal.fire('Vinculado', 'Alumno agregado a la cuenta del tutor.', 'success');
+
+    const btn = document.getElementById('btnConfirmarVincularHijo');
+    if (btn) btn.disabled = true;
+
+    try {
+        const res = await fetch(`/api/admin/padres/${encodeURIComponent(padreHijosActual.id)}/vincular`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ncontrol })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            Swal.fire('Error', data.error || 'No se pudo vincular el alumno.', 'error');
+            if (btn) btn.disabled = false;
+            return;
+        }
+        alumnoEncontradoVincular = null;
+        const input = document.getElementById('inputBuscarHijoVincular');
+        if (input) input.value = '';
+        const preview = document.getElementById('previewAlumnoVincular');
+        if (preview) {
+            preview.innerHTML = '';
+            preview.classList.add('d-none');
+        }
+        Swal.fire('Vinculado', 'Alumno vinculado y datos del tutor actualizados en su ficha escolar.', 'success');
+        await cargarHijosDePadre(padreHijosActual.id);
         cargarPadres();
-    } else {
-        Swal.fire('Error', data.error || 'No se pudo vincular.', 'error');
+    } catch (err) {
+        console.error(err);
+        Swal.fire('Error', 'Ocurrió un problema de conexión al vincular.', 'error');
+        if (btn) btn.disabled = false;
     }
 }
 
-async function desvincularHijo(id, ncontrol) {
+async function desvincularHijoDesdeModal(padreId, ncontrol, nombreAlumno) {
     const ok = await Swal.fire({
-        title: `¿Desvincular a ${ncontrol}?`,
+        title: '¿Eliminar vínculo del alumno?',
+        text: `${nombreAlumno} (${ncontrol}) dejará de estar vinculado a esta cuenta de tutor.`,
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#7b1b37',
-        confirmButtonText: 'Desvincular'
+        confirmButtonColor: '#dc3545',
+        confirmButtonText: 'Sí, eliminar vínculo',
+        cancelButtonText: 'Cancelar'
     });
     if (!ok.isConfirmed) return;
-    const res = await fetch(`/api/admin/padres/${encodeURIComponent(id)}/vincular/${encodeURIComponent(ncontrol)}`, {
+
+    const res = await fetch(`/api/admin/padres/${encodeURIComponent(padreId)}/vincular/${encodeURIComponent(ncontrol)}`, {
         method: 'DELETE'
     });
-    if (res.ok) cargarPadres();
+    if (res.ok) {
+        await cargarHijosDePadre(padreId);
+        cargarPadres();
+    } else {
+        Swal.fire('Error', 'No se pudo eliminar el vínculo.', 'error');
+    }
 }
 
 function abrirModalFormPadre(id) {

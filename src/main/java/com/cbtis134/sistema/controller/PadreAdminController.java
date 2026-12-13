@@ -76,6 +76,50 @@ public class PadreAdminController {
         }).orElseGet(() -> ResponseEntity.notFound().build());
     }
 
+    @GetMapping("/{id}/hijos")
+    public ResponseEntity<?> listarHijos(@PathVariable String id) {
+        Optional<PadreFamilia> opt = padreRepository.findById(id);
+        if (opt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        PadreFamilia padre = opt.get();
+        List<Map<String, Object>> hijos = new ArrayList<>();
+        for (String nc : padre.getHijosNcontrol()) {
+            if (nc == null || nc.isBlank()) continue;
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("ncontrol", nc);
+            Optional<Alumno> alOpt = padreService.buscarAlumnoPorNcontrol(nc);
+            if (alOpt.isPresent()) {
+                Alumno al = alOpt.get();
+                item.put("encontrado", true);
+                String nombreCompleto = String.join(" ",
+                        Arrays.stream(new String[]{
+                                al.getNombre(),
+                                al.getPrimerApellido() != null ? al.getPrimerApellido() : al.getApepat(),
+                                al.getSegundoApellido() != null ? al.getSegundoApellido() : al.getApemat()
+                        })
+                        .filter(s -> s != null && !s.isBlank())
+                        .map(String::trim)
+                        .toList());
+                item.put("nombreCompleto", nombreCompleto);
+                item.put("curp", safe(al.getCurp()));
+                item.put("especialidad", safe(al.getEspecialidad()));
+                item.put("grado", safe(al.getGrado()));
+                item.put("grupo", safe(al.getGrupo()));
+                item.put("turno", safe(al.getTurno()));
+                item.put("estatus", safe(al.getEstatus()));
+                item.put("nombretutor", safe(al.getNombretutor()));
+                item.put("teltutor", safe(al.getTeltutor()));
+                item.put("fotoUrl", safe(al.getFotoUrl()));
+            } else {
+                item.put("encontrado", false);
+                item.put("nombreCompleto", "Alumno no localizado en catálogo");
+            }
+            hijos.add(item);
+        }
+        return ResponseEntity.ok(Map.of("padre", padre, "hijos", hijos));
+    }
+
     @PostMapping("/{id}/vincular")
     public ResponseEntity<?> vincularManual(@PathVariable String id, @RequestBody Map<String, String> body) {
         String ncontrolRaw = body != null ? body.get("ncontrol") : null;
@@ -86,12 +130,31 @@ public class PadreAdminController {
         if (alOpt.isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("error", "No se encontró un alumno con ese número de control."));
         }
-        String ncontrolCanonico = padreService.obtenerNcontrolCanonico(alOpt.get(), ncontrolRaw);
+        Alumno al = alOpt.get();
+        String ncontrolCanonico = padreService.obtenerNcontrolCanonico(al, ncontrolRaw);
+        String telAnteriorAlumno = PadreFamiliaService.normalizarTelefono10(al.getTeltutor());
+
         return padreRepository.findById(id).map(p -> {
             if (p.getHijosNcontrol().stream().noneMatch(h -> h.equalsIgnoreCase(ncontrolCanonico))) {
-                p.getHijosNcontrol().add(ncontrolCanonico);
+                List<String> hijos = new ArrayList<>(p.getHijosNcontrol());
+                hijos.add(ncontrolCanonico);
+                p.setHijosNcontrol(hijos);
                 padreRepository.save(p);
             }
+            if (telAnteriorAlumno != null && !telAnteriorAlumno.equals(p.getTelefono())) {
+                padreRepository.findByTelefono(telAnteriorAlumno).ifPresent(anterior -> {
+                    if (!Objects.equals(anterior.getId(), p.getId())) {
+                        List<String> filtrados = anterior.getHijosNcontrol().stream()
+                                .filter(h -> h != null && !h.trim().equalsIgnoreCase(ncontrolCanonico))
+                                .collect(Collectors.toList());
+                        if (filtrados.size() != anterior.getHijosNcontrol().size()) {
+                            anterior.setHijosNcontrol(filtrados);
+                            padreRepository.save(anterior);
+                        }
+                    }
+                });
+            }
+            padreService.sincronizarTutorEnAlumno(p, al);
             return ResponseEntity.ok((Object) p);
         }).orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -151,7 +214,11 @@ public class PadreAdminController {
         nuevo.setHijosNcontrol(hijos);
         nuevo.setFechaRegistro(LocalDateTime.now().format(FECHA_FMT));
 
-        return ResponseEntity.ok(padreRepository.save(nuevo));
+        PadreFamilia guardado = padreRepository.save(nuevo);
+        if (!guardado.getHijosNcontrol().isEmpty()) {
+            padreService.sincronizarTutorHaciaAlumnos(guardado);
+        }
+        return ResponseEntity.ok(guardado);
     }
 
     @PutMapping("/{id}")
@@ -191,7 +258,9 @@ public class PadreAdminController {
             p.setPassword(passwordEncoder.encode(passwordNueva));
         }
 
-        return ResponseEntity.ok(padreRepository.save(p));
+        PadreFamilia guardado = padreRepository.save(p);
+        padreService.sincronizarTutorHaciaAlumnos(guardado);
+        return ResponseEntity.ok(guardado);
     }
 
     @DeleteMapping("/{id}")

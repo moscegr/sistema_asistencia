@@ -561,4 +561,119 @@ class PadreYCalificacionesTests {
         Mockito.when(padreRepo.existsById("no-existe")).thenReturn(false);
         assertEquals(404, controller.eliminar("no-existe").getStatusCode().value());
     }
+
+    @Test
+    void testSincronizacionBidireccionalTutorYAlumnoYDetalleHijos() {
+        PadreFamiliaRepository padreRepo = Mockito.mock(PadreFamiliaRepository.class);
+        AlumnoRepository alumnoRepo = Mockito.mock(AlumnoRepository.class);
+        BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
+
+        PadreFamiliaService padreService = new PadreFamiliaService(padreRepo, alumnoRepo, passwordEncoder, null);
+        com.cbtis134.sistema.controller.PadreAdminController controller =
+                new com.cbtis134.sistema.controller.PadreAdminController(padreRepo, padreService, passwordEncoder);
+
+        Alumno al1 = new Alumno();
+        al1.setNcontrol("23312051340010");
+        al1.setNombre("SOFIA");
+        al1.setApepat("MENDOZA");
+        al1.setApemat("LUNA");
+        al1.setEspecialidad("PROGRAMACION");
+        al1.setGrado("3");
+        al1.setGrupo("A");
+        al1.setTurno("MATUTINO");
+        al1.setNombretutor("TUTOR ANTERIOR");
+        al1.setTeltutor("7470000001");
+        al1.setTutor(new java.util.HashMap<>(Map.of("nombre", "TUTOR ANTERIOR", "telefono", "7470000001")));
+
+        Alumno al2 = new Alumno();
+        al2.setNcontrol("23312051340011");
+        al2.setNombre("DIEGO");
+        al2.setApepat("MENDOZA");
+        al2.setApemat("LUNA");
+        al2.setNombretutor("ROBERTO MENDOZA");
+        al2.setTeltutor("7471110000");
+
+        PadreFamilia padre = new PadreFamilia();
+        padre.setId("p-sync-1");
+        padre.setTelefono("7471110000");
+        padre.setNombre("ROBERTO MENDOZA");
+        padre.setActivo(true);
+        padre.setHijosNcontrol(new java.util.ArrayList<>(List.of("23312051340010", "23312051340011")));
+
+        Mockito.when(padreRepo.findById("p-sync-1")).thenReturn(Optional.of(padre));
+        Mockito.when(padreRepo.findByTelefono("7472223344")).thenReturn(Optional.empty());
+        Mockito.when(padreRepo.save(Mockito.any(PadreFamilia.class))).thenAnswer(inv -> inv.getArgument(0));
+        Mockito.when(alumnoRepo.findFirstByNcontrolOrMatricula("23312051340010", "23312051340010"))
+                .thenReturn(Optional.of(al1));
+        Mockito.when(alumnoRepo.findFirstByNcontrolOrMatricula("23312051340011", "23312051340011"))
+                .thenReturn(Optional.of(al2));
+        Mockito.when(alumnoRepo.save(Mockito.any(Alumno.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // 1. Actualizar tutor -> sincroniza todos sus alumnos vinculados
+        var resEdit = controller.actualizar("p-sync-1", Map.of(
+                "telefono", "7472223344",
+                "nombre", "ROBERTO MENDOZA NUEVO",
+                "activo", true
+        ));
+        assertEquals(200, resEdit.getStatusCode().value());
+        assertEquals("ROBERTO MENDOZA NUEVO", al1.getNombretutor());
+        assertEquals("7472223344", al1.getTeltutor());
+        assertEquals("7472223344", al1.getTutor().get("telefono"));
+        assertEquals("ROBERTO MENDOZA NUEVO", al2.getNombretutor());
+        assertEquals("7472223344", al2.getTeltutor());
+
+        // 2. Vincular nuevo alumno manualmente -> cambia los datos del tutor dentro de Alumno
+        Alumno al3 = new Alumno();
+        al3.setNcontrol("23312051340012");
+        al3.setNombre("VALERIA");
+        al3.setApepat("TORRES");
+        al3.setNombretutor("OTRO TUTOR");
+        al3.setTeltutor("7479990000");
+        Mockito.when(alumnoRepo.findFirstByNcontrolOrMatricula("23312051340012", "23312051340012"))
+                .thenReturn(Optional.of(al3));
+        Mockito.when(padreRepo.findByTelefono("7479990000")).thenReturn(Optional.empty());
+
+        var resVinc = controller.vincularManual("p-sync-1", Map.of("ncontrol", "23312051340012"));
+        assertEquals(200, resVinc.getStatusCode().value());
+        assertEquals("ROBERTO MENDOZA NUEVO", al3.getNombretutor());
+        assertEquals("7472223344", al3.getTeltutor());
+
+        // 3. listarHijos devuelve detalle completo de hijos vinculados
+        var resHijos = controller.listarHijos("p-sync-1");
+        assertEquals(200, resHijos.getStatusCode().value());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> bodyHijos = (Map<String, Object>) resHijos.getBody();
+        assertNotNull(bodyHijos);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> listaHijos = (List<Map<String, Object>>) bodyHijos.get("hijos");
+        assertEquals(3, listaHijos.size());
+        assertEquals("SOFIA MENDOZA LUNA", listaHijos.get(0).get("nombreCompleto"));
+        assertEquals("PROGRAMACION", listaHijos.get(0).get("especialidad"));
+
+        // 4. Actualizar Alumno -> sincroniza hacia PadreFamilia y hermanos
+        al1.setNombretutor("ROBERTO MENDOZA DESDE ALUMNO");
+        al1.setTeltutor("7478887766");
+        Mockito.when(padreRepo.findByHijosNcontrolContaining("23312051340010")).thenReturn(List.of(padre));
+        Mockito.when(padreRepo.findByTelefono("7478887766")).thenReturn(Optional.empty());
+
+        padreService.sincronizarAlumnoHaciaTutor(al1, "7472223344");
+        assertEquals("7478887766", padre.getTelefono());
+        assertEquals("ROBERTO MENDOZA DESDE ALUMNO", padre.getNombre());
+        assertEquals("7478887766", al2.getTeltutor());
+        assertEquals("ROBERTO MENDOZA DESDE ALUMNO", al2.getNombretutor());
+
+        // 5. Si al editar Alumno se ingresa el teléfono de otro PadreFamilia ya existente, se reasigna sin colisión
+        PadreFamilia otroTutor = new PadreFamilia();
+        otroTutor.setId("p-otro");
+        otroTutor.setTelefono("7475554433");
+        otroTutor.setNombre("MARIA LOPEZ");
+        otroTutor.setHijosNcontrol(new java.util.ArrayList<>());
+        al1.setTeltutor("7475554433");
+        al1.setNombretutor("MARIA LOPEZ");
+        Mockito.when(padreRepo.findByTelefono("7475554433")).thenReturn(Optional.of(otroTutor));
+
+        padreService.sincronizarAlumnoHaciaTutor(al1, "7478887766");
+        assertFalse(padre.getHijosNcontrol().contains("23312051340010"));
+        assertTrue(otroTutor.getHijosNcontrol().contains("23312051340010"));
+    }
 }

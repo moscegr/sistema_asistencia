@@ -111,6 +111,54 @@
     </div>
 </div>
 
+<!-- Modal Hijos Vinculados (Ver detalles, Eliminar y Vincular con vista previa) -->
+<div class="modal fade" id="modalHijosPadre" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+            <div class="modal-header border-0 pb-2" style="background-color: #faf5f7;">
+                <div>
+                    <h5 class="modal-title fw-bold text-guinda mb-0" id="modalHijosTitulo">Hijos Vinculados</h5>
+                    <div class="small text-muted" id="modalHijosSubtitulo"></div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold text-guinda mb-0">
+                            <i class="bi bi-people-fill me-1"></i>Alumnos actualmente vinculados
+                        </h6>
+                    </div>
+                    <div id="contenedorHijosVinculados" class="d-flex flex-column gap-2">
+                        <div class="text-muted small py-3 text-center border rounded-3">Cargando información de hijos...</div>
+                    </div>
+                </div>
+
+                <hr class="my-3">
+
+                <div>
+                    <h6 class="fw-bold text-guinda mb-2">
+                        <i class="bi bi-person-plus-fill me-1"></i>Vincular nuevo alumno
+                    </h6>
+                    <p class="small text-muted mb-2">
+                        Primero busca el alumno por su Número de Control para verificar sus datos. Al vincularlo, los datos del tutor dentro de la ficha del alumno se actualizarán automáticamente con los de esta cuenta.
+                    </p>
+                    <div class="input-group mb-3">
+                        <input type="text" id="inputBuscarHijoVincular" class="form-control" placeholder="Ingresa el Número de Control del alumno...">
+                        <button type="button" id="btnBuscarAlumnoVincular" class="btn btn-outline-primary fw-semibold">
+                            <i class="bi bi-search me-1"></i>Buscar alumno
+                        </button>
+                    </div>
+                    <div id="previewAlumnoVincular" class="d-none"></div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script th:src="@{/js/padres_admin.js}" src="/js/padres_admin.js"></script>
