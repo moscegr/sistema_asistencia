@@ -9,12 +9,16 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/admin/padres")
 public class PadreAdminController {
+
+    private static final DateTimeFormatter FECHA_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     @Autowired
     private PadreFamiliaRepository padreRepository;
@@ -24,6 +28,17 @@ public class PadreAdminController {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    public PadreAdminController() {
+    }
+
+    public PadreAdminController(PadreFamiliaRepository padreRepository,
+                                PadreFamiliaService padreService,
+                                PasswordEncoder passwordEncoder) {
+        this.padreRepository = padreRepository;
+        this.padreService = padreService;
+        this.passwordEncoder = passwordEncoder;
+    }
 
     @GetMapping
     public List<PadreFamilia> listar(@RequestParam(required = false) String q) {
@@ -90,6 +105,102 @@ public class PadreAdminController {
                     .collect(Collectors.toList()));
             return ResponseEntity.ok((Object) padreRepository.save(p));
         }).orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    @PostMapping
+    public ResponseEntity<?> crear(@RequestBody Map<String, Object> body) {
+        String tel = PadreFamiliaService.normalizarTelefono10(body != null ? Objects.toString(body.get("telefono"), null) : null);
+        if (tel == null || tel.length() != 10) {
+            return ResponseEntity.badRequest().body(Map.of("error", "El teléfono debe contener exactamente 10 dígitos."));
+        }
+        if (padreRepository.existsByTelefono(tel)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Ya existe una cuenta registrada con ese teléfono."));
+        }
+        String password = body != null ? Objects.toString(body.get("password"), "") : "";
+        if (password.length() < 8) {
+            return ResponseEntity.badRequest().body(Map.of("error", "La contraseña debe tener al menos 8 caracteres."));
+        }
+
+        String nombre = body != null ? safe(Objects.toString(body.get("nombre"), "")).trim().toUpperCase(Locale.ROOT) : "";
+        String ncontrolRaw = body != null ? safe(Objects.toString(body.get("ncontrol"), "")).trim() : "";
+        List<String> hijos = new ArrayList<>();
+
+        if (!ncontrolRaw.isBlank()) {
+            Optional<Alumno> alOpt = padreService.buscarAlumnoPorNcontrol(ncontrolRaw);
+            if (alOpt.isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "No se encontró un alumno con ese número de control."));
+            }
+            Alumno al = alOpt.get();
+            hijos.add(padreService.obtenerNcontrolCanonico(al, ncontrolRaw));
+            if (nombre.isBlank() && al.getNombretutor() != null && !al.getNombretutor().isBlank()) {
+                nombre = al.getNombretutor().trim().toUpperCase(Locale.ROOT);
+            }
+        }
+
+        if (nombre.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Ingresa el nombre del padre o tutor."));
+        }
+
+        boolean activo = body == null || body.get("activo") == null || Boolean.TRUE.equals(body.get("activo"));
+
+        PadreFamilia nuevo = new PadreFamilia();
+        nuevo.setTelefono(tel);
+        nuevo.setNombre(nombre);
+        nuevo.setPassword(passwordEncoder.encode(password));
+        nuevo.setActivo(activo);
+        nuevo.setHijosNcontrol(hijos);
+        nuevo.setFechaRegistro(LocalDateTime.now().format(FECHA_FMT));
+
+        return ResponseEntity.ok(padreRepository.save(nuevo));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<?> actualizar(@PathVariable String id, @RequestBody Map<String, Object> body) {
+        Optional<PadreFamilia> opt = padreRepository.findById(id);
+        if (opt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        PadreFamilia p = opt.get();
+
+        String tel = PadreFamiliaService.normalizarTelefono10(body != null ? Objects.toString(body.get("telefono"), null) : null);
+        if (tel == null || tel.length() != 10) {
+            return ResponseEntity.badRequest().body(Map.of("error", "El teléfono debe contener exactamente 10 dígitos."));
+        }
+        Optional<PadreFamilia> existente = padreRepository.findByTelefono(tel);
+        if (existente.isPresent() && !id.equals(existente.get().getId())) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Ese teléfono ya pertenece a otra cuenta registrada."));
+        }
+
+        String nombre = body != null ? safe(Objects.toString(body.get("nombre"), "")).trim().toUpperCase(Locale.ROOT) : "";
+        if (nombre.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "El nombre del padre o tutor es obligatorio."));
+        }
+
+        String passwordNueva = body != null && body.get("passwordNueva") != null
+                ? Objects.toString(body.get("passwordNueva"), "") : "";
+        if (!passwordNueva.isBlank() && passwordNueva.length() < 8) {
+            return ResponseEntity.badRequest().body(Map.of("error", "La nueva contraseña debe tener al menos 8 caracteres."));
+        }
+
+        p.setTelefono(tel);
+        p.setNombre(nombre);
+        if (body != null && body.get("activo") != null) {
+            p.setActivo(Boolean.TRUE.equals(body.get("activo")));
+        }
+        if (!passwordNueva.isBlank()) {
+            p.setPassword(passwordEncoder.encode(passwordNueva));
+        }
+
+        return ResponseEntity.ok(padreRepository.save(p));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> eliminar(@PathVariable String id) {
+        if (!padreRepository.existsById(id)) {
+            return ResponseEntity.notFound().build();
+        }
+        padreRepository.deleteById(id);
+        return ResponseEntity.ok(Map.of("ok", true, "mensaje", "Cuenta eliminada correctamente."));
     }
 
     private String safe(String s) {

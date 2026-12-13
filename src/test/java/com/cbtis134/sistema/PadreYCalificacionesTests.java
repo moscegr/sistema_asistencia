@@ -470,4 +470,95 @@ class PadreYCalificacionesTests {
         assertTrue(pdf.length > 1024);
         assertEquals("%PDF-", new String(pdf, 0, 5, StandardCharsets.US_ASCII));
     }
+
+    @Test
+    void testPadreAdminControllerCrudCompleto() {
+        PadreFamiliaRepository padreRepo = Mockito.mock(PadreFamiliaRepository.class);
+        AlumnoRepository alumnoRepo = Mockito.mock(AlumnoRepository.class);
+        BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
+
+        PadreFamiliaService padreService = new PadreFamiliaService(padreRepo, alumnoRepo, passwordEncoder, null);
+        com.cbtis134.sistema.controller.PadreAdminController controller =
+                new com.cbtis134.sistema.controller.PadreAdminController(padreRepo, padreService, passwordEncoder);
+
+        Alumno al = new Alumno();
+        al.setNcontrol("23312051340099");
+        al.setNombre("LUCIA");
+        al.setApepat("GOMEZ");
+        al.setApemat("RUIZ");
+        al.setNombretutor("CARLOS GOMEZ");
+        Mockito.when(alumnoRepo.findFirstByNcontrolOrMatricula("23312051340099", "23312051340099"))
+                .thenReturn(Optional.of(al));
+        Mockito.when(padreRepo.existsByTelefono("7471112233")).thenReturn(false);
+        Mockito.when(padreRepo.save(Mockito.any(PadreFamilia.class))).thenAnswer(inv -> {
+            PadreFamilia p = inv.getArgument(0);
+            if (p.getId() == null) p.setId("p-1");
+            return p;
+        });
+
+        // Teléfono inválido (menos de 10 dígitos -> normalizarTelefono10 retorna null)
+        var resTelInvalido = controller.crear(Map.of(
+                "telefono", "12345",
+                "nombre", "CARLOS",
+                "password", "ClaveAdmin123"
+        ));
+        assertEquals(400, resTelInvalido.getStatusCode().value());
+
+        var resCrear = controller.crear(Map.of(
+                "telefono", "7471112233",
+                "ncontrol", "23312051340099",
+                "password", "ClaveAdmin123",
+                "activo", true
+        ));
+        assertEquals(200, resCrear.getStatusCode().value());
+        PadreFamilia creado = (PadreFamilia) resCrear.getBody();
+        assertNotNull(creado);
+        assertEquals("7471112233", creado.getTelefono());
+        assertEquals("CARLOS GOMEZ", creado.getNombre());
+        assertEquals(List.of("23312051340099"), creado.getHijosNcontrol());
+        assertTrue(passwordEncoder.matches("ClaveAdmin123", creado.getPassword()));
+
+        Mockito.when(padreRepo.existsByTelefono("7471112233")).thenReturn(true);
+        var resDuplicado = controller.crear(Map.of(
+                "telefono", "7471112233",
+                "nombre", "OTRO",
+                "password", "ClaveAdmin123"
+        ));
+        assertEquals(400, resDuplicado.getStatusCode().value());
+
+        PadreFamilia otroPadre = new PadreFamilia();
+        otroPadre.setId("p-2");
+        otroPadre.setTelefono("7479998877");
+        Mockito.when(padreRepo.findById("p-1")).thenReturn(Optional.of(creado));
+        Mockito.when(padreRepo.findByTelefono("7479998877")).thenReturn(Optional.of(otroPadre));
+        var resConflictoTel = controller.actualizar("p-1", Map.of(
+                "telefono", "7479998877",
+                "nombre", "CARLOS GOMEZ",
+                "activo", true
+        ));
+        assertEquals(400, resConflictoTel.getStatusCode().value());
+
+        Mockito.when(padreRepo.findByTelefono("7475556677")).thenReturn(Optional.empty());
+        var resEdit = controller.actualizar("p-1", Map.of(
+                "telefono", "7475556677",
+                "nombre", "CARLOS GOMEZ ACTUALIZADO",
+                "activo", false,
+                "passwordNueva", "NuevaClave99"
+        ));
+        assertEquals(200, resEdit.getStatusCode().value());
+        PadreFamilia actualizado = (PadreFamilia) resEdit.getBody();
+        assertNotNull(actualizado);
+        assertEquals("7475556677", actualizado.getTelefono());
+        assertEquals("CARLOS GOMEZ ACTUALIZADO", actualizado.getNombre());
+        assertFalse(actualizado.isActivo());
+        assertTrue(passwordEncoder.matches("NuevaClave99", actualizado.getPassword()));
+
+        Mockito.when(padreRepo.existsById("p-1")).thenReturn(true);
+        var resDel = controller.eliminar("p-1");
+        assertEquals(200, resDel.getStatusCode().value());
+        Mockito.verify(padreRepo).deleteById("p-1");
+
+        Mockito.when(padreRepo.existsById("no-existe")).thenReturn(false);
+        assertEquals(404, controller.eliminar("no-existe").getStatusCode().value());
+    }
 }

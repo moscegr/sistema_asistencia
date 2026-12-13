@@ -14,7 +14,7 @@
         .btn-guinda { background-color: var(--guinda); color: #fff; border: none; border-radius: 50px; }
         .btn-guinda:hover { background-color: #5a1428; color: #fff; }
         .card-custom { border: none; border-radius: 15px; }
-        #page-content-wrapper { width: 100%; min-width: 0; }
+        #page-content-wrapper { flex: 1 1 auto; width: 100%; min-width: 0; overflow-x: hidden; }
     </style>
 </head>
 <body class="bg-light">
@@ -31,8 +31,11 @@
                         <label class="form-label small fw-bold mb-1">Buscar tutor o número de control vinculado</label>
                         <input type="text" id="buscarPadre" class="form-control" placeholder="Teléfono, nombre o No. de Control...">
                     </div>
-                    <div class="col-md-6 text-md-end pt-md-3">
+                    <div class="col-md-6 d-flex justify-content-md-end align-items-center gap-2 flex-wrap pt-md-3">
                         <span class="badge bg-light text-dark border px-3 py-2">Total cuentas: <b id="cntPadres">0</b></span>
+                        <button type="button" id="btnNuevoPadre" class="btn btn-guinda btn-sm px-3 py-2 fw-bold">
+                            <i class="bi bi-person-plus-fill me-1"></i>Nuevo Padre / Tutor
+                        </button>
                     </div>
                 </div>
             </div>
@@ -56,6 +59,54 @@
                     </table>
                 </div>
             </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Crear / Editar Padre de Familia -->
+<div class="modal fade" id="modalFormPadre" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold text-guinda" id="modalFormPadreTitulo">Nuevo Padre / Tutor</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form id="formPadreCrud">
+                <div class="modal-body">
+                    <input type="hidden" id="padreCrudId">
+                    <div id="grupoNcontrolInicialPadre" class="mb-3">
+                        <label class="form-label small fw-bold mb-1">No. de Control del Alumno (opcional para autocompletar y vincular)</label>
+                        <div class="input-group input-group-sm">
+                            <input type="text" id="padreNcontrolInicial" class="form-control" placeholder="Ej. 23312051340001">
+                            <button type="button" id="btnBuscarHijoPadreCrud" class="btn btn-outline-primary">
+                                <i class="bi bi-search me-1"></i>Buscar
+                            </button>
+                        </div>
+                        <div class="form-text small" id="infoAlumnoPadreCrud"></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold mb-1">Teléfono del Tutor (10 dígitos) *</label>
+                        <input type="tel" id="padreTel" class="form-control" maxlength="10" required placeholder="Ej. 7471234567">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold mb-1">Nombre Completo del Padre o Tutor *</label>
+                        <input type="text" id="padreNombre" class="form-control text-uppercase" required placeholder="Ej. JUAN PEREZ LOPEZ">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold mb-1" id="lblPasswordPadreCrud">Contraseña (mín. 8 caracteres) *</label>
+                        <input type="password" id="padrePassword" class="form-control" minlength="8" placeholder="Mínimo 8 caracteres">
+                        <div class="form-text small d-none" id="hintPasswordEditPadre">Déjalo vacío si no deseas cambiar la contraseña actual.</div>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="padreActivo" checked>
+                        <label class="form-check-label small fw-bold" for="padreActivo">Cuenta activa</label>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-guinda rounded-pill px-4 fw-bold" id="btnGuardarPadreCrud">Guardar</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
