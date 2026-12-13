@@ -1,6 +1,9 @@
 package com.cbtis134.sistema.config;
 
+import com.cbtis134.sistema.model.PadreFamilia;
+import com.cbtis134.sistema.repository.PadreFamiliaRepository;
 import com.cbtis134.sistema.repository.UsuarioRepository;
+import com.cbtis134.sistema.service.PadreFamiliaService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
@@ -34,10 +37,12 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 
 @Configuration
 @EnableWebSecurity
@@ -48,9 +53,12 @@ public class SecurityConfig {
     // ─── Constantes de Rate Limiting ───────────────────────────────────────────
     private static final int MAX_INTENTOS_LOGIN   = 15;  // intentos máximos permitidos
     private static final long VENTANA_BLOQUEO_MS  = 5L * 60 * 1000; // 5 minutos de ventana
+    private static final int MAX_INTENTOS_PADRE_API = 10;
+    private static final long VENTANA_PADRE_API_MS  = 10L * 60 * 1000;
 
     // Mapa en memoria: IP → [intentos, timestamp primer intento]
     private final Map<String, long[]> loginAttempts = new ConcurrentHashMap<>();
+    private final Map<String, long[]> padreApiAttempts = new ConcurrentHashMap<>();
 
     // ─── BCrypt con strength 12 (más seguro que el default 10) ─────────────────
     @Bean
@@ -60,22 +68,39 @@ public class SecurityConfig {
 
     // ─── UserDetailsService ─────────────────────────────────────────────────────
     @Bean
-    public UserDetailsService userDetailsService(UsuarioRepository usuarioRepository) {
+    public UserDetailsService userDetailsService(UsuarioRepository usuarioRepository, PadreFamiliaRepository padreRepository) {
         return username -> {
             String cleanUsername = (username != null) ? username.trim() : "";
             APP_LOG.info("Intento de autenticación para usuario: '{}'", cleanUsername);
-            return usuarioRepository.findByCorreoIgnoreCase(cleanUsername)
+
+            Optional<User> staffUser = usuarioRepository.findByCorreoIgnoreCase(cleanUsername)
                     .or(() -> usuarioRepository.findByCorreo(cleanUsername))
                     .filter(u -> !"DOCENTE".equalsIgnoreCase(u.getRol()) && !"ADMINISTRATIVO".equalsIgnoreCase(u.getRol()))
                     .map(u -> new User(
                             u.getCorreo(),
                             u.getPassword() != null ? u.getPassword() : "",
                             List.of(new SimpleGrantedAuthority("ROLE_" + (u.getRol() != null ? u.getRol().toUpperCase() : "ADMIN")))
-                    ))
-                    .orElseThrow(() -> {
-                        APP_LOG.warn("Usuario no encontrado o sin acceso en MongoDB: '{}'", cleanUsername);
-                        return new UsernameNotFoundException("Usuario no encontrado o sin acceso: " + cleanUsername);
-                    });
+                    ));
+            if (staffUser.isPresent()) {
+                return staffUser.get();
+            }
+
+            String tel10 = PadreFamiliaService.normalizarTelefono10(cleanUsername);
+            if (tel10 != null) {
+                Optional<User> padreUser = padreRepository.findByTelefono(tel10)
+                        .filter(PadreFamilia::isActivo)
+                        .map(p -> new User(
+                                p.getTelefono(),
+                                p.getPassword() != null ? p.getPassword() : "",
+                                List.of(new SimpleGrantedAuthority("ROLE_PADRE"))
+                        ));
+                if (padreUser.isPresent()) {
+                    return padreUser.get();
+                }
+            }
+
+            APP_LOG.warn("Usuario no encontrado o sin acceso en MongoDB: '{}'", cleanUsername);
+            throw new UsernameNotFoundException("Usuario no encontrado o sin acceso: " + cleanUsername);
         };
     }
 
@@ -88,8 +113,30 @@ public class SecurityConfig {
                                             FilterChain filterChain)
                     throws ServletException, IOException {
 
+                String path = request.getServletPath();
                 boolean esPostLogin = "POST".equalsIgnoreCase(request.getMethod())
-                        && "/login".equals(request.getServletPath());
+                        && "/login".equals(path);
+                boolean esPostPadreSensible = "POST".equalsIgnoreCase(request.getMethod())
+                        && ("/api/padre/registro".equals(path) || "/api/padre/hijos/vincular".equals(path));
+
+                if (esPostPadreSensible) {
+                    String ip = obtenerIpReal(request);
+                    long ahora = Instant.now().toEpochMilli();
+                    long[] estado = padreApiAttempts.computeIfAbsent(ip, k -> new long[]{0, ahora});
+                    synchronized (estado) {
+                        if (ahora - estado[1] > VENTANA_PADRE_API_MS) {
+                            estado[0] = 0;
+                            estado[1] = ahora;
+                        }
+                        estado[0]++;
+                        if (estado[0] > MAX_INTENTOS_PADRE_API) {
+                            response.setStatus(429);
+                            response.setContentType("application/json;charset=UTF-8");
+                            response.getWriter().write("{\"error\":\"Demasiados intentos. Por seguridad espera unos minutos antes de volver a intentar.\"}");
+                            return;
+                        }
+                    }
+                }
 
                 if (esPostLogin) {
                     String ip = obtenerIpReal(request);
@@ -128,7 +175,7 @@ public class SecurityConfig {
 
     // ─── Security Filter Chain ──────────────────────────────────────────────────
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, PadreFamiliaRepository padreRepository) throws Exception {
 
         http
             .cors(org.springframework.security.config.Customizer.withDefaults())
@@ -204,9 +251,11 @@ public class SecurityConfig {
                 // Recursos estáticos públicos estrictamente necesarios (NO incluye /uploads/** completo)
                 .requestMatchers(
                     "/", "/index", "/landing", "/login", "/login/**", "/logout",
+                    "/padre/registro",
                     "/css/**", "/js/**", "/img/**", "/qrs/**",
                     "/models/**", "/error", "/favicon.ico", "/favicon.png"
                 ).permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/padre/registro").permitAll()
 
                 // --- PROTECCIÓN ESTRICTA DE ARCHIVOS EN /uploads/** ---
                 // Firma del director y sello institucional: estrictamente restringidos a ADMIN
@@ -284,8 +333,19 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PUT,    "/api/calendario/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/calendario/**").hasRole("ADMIN")
 
+                // --- MÓDULO CALIFICACIONES SISEEMS ---
+                .requestMatchers(HttpMethod.POST, "/api/calificaciones/importar-sabana").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET,  "/api/calificaciones/historial-importaciones").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET,  "/api/calificaciones/**").hasAnyRole("ADMIN", "ORIENTACION", "PREFECTO")
+
+                // --- MÓDULO PADRES DE FAMILIA ---
+                .requestMatchers("/api/padre/**", "/padre/**").hasRole("PADRE")
+                .requestMatchers("/api/admin/padres/**").hasAnyRole("ADMIN", "ORIENTACION")
+
                 // --- RUTAS VISTAS HTML POR ROL ---
                 .requestMatchers("/admin/configuracion", "/admin/usuarios", "/admin/alumnos", "/admin/alumnos/nuevo", "/admin/alumnos/gestion-archivos", "/admin/alumnos/credenciales").hasRole("ADMIN")
+                .requestMatchers("/admin/calificaciones").hasAnyRole("ADMIN", "ORIENTACION", "PREFECTO")
+                .requestMatchers("/admin/padres").hasAnyRole("ADMIN", "ORIENTACION")
                 .requestMatchers("/admin/dashboard", "/admin/alumnos/expediente", "/admin/expediente_alumno", "/admin/alumnos/seguimiento-conductual", "/admin/alumnos/monitoreo-salud", "/admin/pases").hasAnyRole("ADMIN", "PREFECTO", "ORIENTACION")
                 .requestMatchers("/admin/justificantes", "/admin/incidencias/orientacion").hasAnyRole("ADMIN", "ORIENTACION")
                 .requestMatchers("/admin/incidencias/prefectura").hasAnyRole("ADMIN", "PREFECTO")
@@ -304,9 +364,19 @@ public class SecurityConfig {
                     String ip = obtenerIpReal(request);
                     loginAttempts.remove(ip);
                     APP_LOG.info("Login EXITOSO para usuario: '{}' desde IP: {}", authentication.getName(), ip);
+                    boolean isPadre = authentication.getAuthorities().stream()
+                            .anyMatch(a -> "ROLE_PADRE".equalsIgnoreCase(a.getAuthority()));
                     boolean isGuardia = authentication.getAuthorities().stream()
                             .anyMatch(a -> a.getAuthority().contains("GUARDIA"));
-                    if (isGuardia) {
+                    if (isPadre) {
+                        try {
+                            padreRepository.findByTelefono(authentication.getName()).ifPresent(p -> {
+                                p.setUltimoAcceso(LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+                                padreRepository.save(p);
+                            });
+                        } catch (Exception ignored) {}
+                        response.sendRedirect("/padre/inicio");
+                    } else if (isGuardia) {
                         response.sendRedirect("/admin/escaneo");
                     } else {
                         response.sendRedirect("/admin/dashboard");
@@ -366,7 +436,9 @@ public class SecurityConfig {
                     }
                     Authentication auth = SecurityContextHolder.getContext().getAuthentication();
                     if (auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken)) {
-                        if (auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().contains("GUARDIA"))) {
+                        if (auth.getAuthorities().stream().anyMatch(a -> "ROLE_PADRE".equalsIgnoreCase(a.getAuthority()))) {
+                            response.sendRedirect("/padre/inicio");
+                        } else if (auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().contains("GUARDIA"))) {
                             response.sendRedirect("/admin/escaneo");
                         } else {
                             response.sendRedirect("/admin/dashboard");

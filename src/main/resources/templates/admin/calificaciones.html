@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title th:text="'Calificaciones SISEEMS - ' + (${configSistema != null and configSistema['nombre_plantel'] != null ? configSistema['nombre_plantel'] : 'Control Escolar'})">Calificaciones SISEEMS</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" th:href="@{/css/nav_tigre.css}">
+    <link rel="icon" type="image/png" href="/img/favicon.png">
+    <style>
+        :root { --guinda: #7b1b37; }
+        .text-guinda { color: var(--guinda); }
+        .btn-guinda { background-color: var(--guinda); color: #fff; border: none; border-radius: 50px; }
+        .btn-guinda:hover { background-color: #5a1428; color: #fff; }
+        .card-custom { border: none; border-radius: 15px; }
+        #page-content-wrapper { width: 100%; min-width: 0; }
+    </style>
+</head>
+<body class="bg-light">
+<div class="d-flex" id="wrapper">
+    <div th:replace="~{fragments/nav_lateral :: sidebar}"></div>
+
+    <div id="page-content-wrapper">
+        <div th:replace="~{fragments/header :: navbar('Calificaciones SISEEMS', 'Importación de sábana y generación de boletas PDF')}"></div>
+
+        <div class="container-fluid px-4 py-4">
+            <!-- Zona de carga solo para ADMIN -->
+            <div class="card card-custom shadow-sm p-4 mb-4" sec:authorize="hasRole('ADMIN')" style="border-top: 4px solid #7b1b37;">
+                <div class="row g-3 align-items-end">
+                    <div class="col-lg-5">
+                        <h5 class="fw-bold text-guinda mb-1"><i class="bi bi-cloud-upload-fill me-2"></i>Importar Sábana SISEEMS</h5>
+                        <p class="small text-muted mb-2">
+                            Sube el archivo <code>detalle_calificaciones.xls</code> (descargado desde <i>SISEEMS &gt; Reportes &gt; Detalle de calificaciones</i>) o un Excel <code>.xlsx</code>/<code>.csv</code>.
+                        </p>
+                        <input type="file" id="archivoSabana" class="form-control" accept=".xls,.xlsx,.csv">
+                    </div>
+                    <div class="col-lg-3">
+                        <label class="form-label small fw-bold">Periodo (opcional si ya viene en el archivo)</label>
+                        <input type="text" id="periodoOverride" class="form-control" placeholder="Ej. SEMESTRAL 1 - 2026">
+                    </div>
+                    <div class="col-lg-2 d-grid">
+                        <button id="btnSubirSabana" class="btn btn-guinda py-2 fw-semibold">
+                            <i class="bi bi-upload me-1"></i>Importar Sábana
+                        </button>
+                    </div>
+                    <div class="col-lg-2 d-grid">
+                        <button id="btnVerHistorial" class="btn btn-outline-secondary rounded-pill py-2" data-bs-toggle="modal" data-bs-target="#modalHistorialImport">
+                            <i class="bi bi-clock-history me-1"></i>Historial
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KPIs -->
+            <div class="row g-3 mb-4">
+                <div class="col-md-4">
+                    <div class="card card-custom shadow-sm p-3 border-start border-primary border-5">
+                        <div class="text-muted small fw-bold">Boletas en Filtro</div>
+                        <div class="fs-3 fw-bold text-primary" id="kpiTotalAlumnos">0</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card card-custom shadow-sm p-3 border-start border-success border-5">
+                        <div class="text-muted small fw-bold">Promedio del Filtro</div>
+                        <div class="fs-3 fw-bold text-success" id="kpiPromedio">--</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card card-custom shadow-sm p-3 border-start border-danger border-5">
+                        <div class="text-muted small fw-bold">Alumnos con Riesgo / Reprobadas</div>
+                        <div class="fs-3 fw-bold text-danger" id="kpiRiesgo">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filtros -->
+            <div class="card card-custom shadow-sm p-3 mb-4">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold">Periodo</label>
+                        <select id="filPeriodo" class="form-select form-select-sm"></select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-bold">Turno</label>
+                        <select id="filTurno" class="form-select form-select-sm"><option value="">Todos</option></select>
+                    </div>
+                    <div class="col-md-1">
+                        <label class="form-label small fw-bold">Sem.</label>
+                        <select id="filSemestre" class="form-select form-select-sm"><option value="">Todos</option></select>
+                    </div>
+                    <div class="col-md-1">
+                        <label class="form-label small fw-bold">Grupo</label>
+                        <select id="filGrupo" class="form-select form-select-sm"><option value="">Todos</option></select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold">Buscar alumno / No. Control</label>
+                        <input type="text" id="filBuscar" class="form-control form-control-sm" placeholder="Nombre, CURP o No. Control...">
+                    </div>
+                    <div class="col-md-2">
+                        <div class="form-check form-switch mb-1">
+                            <input class="form-check-input" type="checkbox" id="filSoloRiesgo">
+                            <label class="form-check-label small fw-semibold text-danger" for="filSoloRiesgo">Solo en riesgo</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabla de resultados -->
+            <div class="card card-custom shadow-sm overflow-hidden">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 text-center">
+                        <thead class="table-light small">
+                        <tr>
+                            <th>No. Control</th>
+                            <th class="text-start">Alumno</th>
+                            <th>Carrera</th>
+                            <th>Grupo / Turno</th>
+                            <th>Promedio</th>
+                            <th>Alerta</th>
+                            <th>Acciones</th>
+                        </tr>
+                        </thead>
+                        <tbody id="tbodyCalificaciones">
+                        <tr><td colspan="7" class="py-4 text-muted small">Cargando registros...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Detalle Boleta -->
+<div class="modal fade" id="modalDetalleBoleta" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow" style="border-radius: 16px;">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold text-guinda" id="tituloDetalleBoleta">Detalle de Boleta</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="cuerpoDetalleBoleta"></div>
+            <div class="modal-footer">
+                <a id="btnPdfDesdeModal" href="#" target="_blank" class="btn btn-danger rounded-pill px-4">
+                    <i class="bi bi-file-earmark-pdf-fill me-1"></i>Descargar Boleta PDF
+                </a>
+                <button type="button" class="btn btn-secondary rounded-pill" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Historial de Importaciones -->
+<div class="modal fade" id="modalHistorialImport" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow" style="border-radius: 16px;">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold text-guinda"><i class="bi bi-clock-history me-2"></i>Historial de Cargas SISEEMS</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="cuerpoHistorialImport">Cargando...</div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script th:src="@{/js/calificaciones_admin.js}" src="/js/calificaciones_admin.js"></script>
+<script th:src="@{/js/app-init.js}"></script>
+<script th:src="@{/js/nav_tigre.js}"></script>
+</body>
+</html>

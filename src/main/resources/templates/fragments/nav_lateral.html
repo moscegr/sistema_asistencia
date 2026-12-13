@@ -347,6 +347,8 @@
 	            <a href="/admin/alumnos/credenciales" sec:authorize="hasRole('ADMIN')" class="sb-sub"><i class="bi bi-person-badge-fill"></i> Credenciales</a>
 	            
 	            <a href="/admin/alumnos/expediente" sec:authorize="hasAnyRole('ADMIN','PREFECTO','ORIENTACION')" class="sb-sub"><i class="bi bi-person-badge"></i> Expediente Digital</a>
+	            <a href="/admin/calificaciones" sec:authorize="hasAnyRole('ADMIN','PREFECTO','ORIENTACION')" class="sb-sub"><i class="bi bi-journal-check"></i> Calificaciones SISEEMS</a>
+	            <a href="/admin/padres" sec:authorize="hasAnyRole('ADMIN','ORIENTACION')" class="sb-sub"><i class="bi bi-people-fill"></i> Padres de Familia</a>
 	            <a href="/admin/alumnos/seguimiento-conductual" sec:authorize="hasAnyRole('ADMIN','PREFECTO','ORIENTACION')" class="sb-sub"><i class="bi bi-clipboard-x"></i> Seguimiento Conductual</a>
 	            <a href="/admin/alumnos/monitoreo-salud" sec:authorize="hasAnyRole('ADMIN','PREFECTO','ORIENTACION')" class="sb-sub"><i class="bi bi-heart-pulse"></i> Monitoreo de Salud</a>
 	        </div>

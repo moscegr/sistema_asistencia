@@ -163,6 +163,11 @@ public class VistaController {
     @GetMapping("/login")
     public String login(HttpServletRequest request, org.springframework.security.core.Authentication auth) {
         if (auth != null && auth.isAuthenticated() && !(auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken)) {
+            boolean isPadre = auth.getAuthorities().stream()
+                    .anyMatch(a -> "ROLE_PADRE".equalsIgnoreCase(a.getAuthority()));
+            if (isPadre) {
+                return "redirect:/padre/inicio";
+            }
             boolean isGuardia = auth.getAuthorities().stream()
                     .anyMatch(a -> a.getAuthority().contains("GUARDIA"));
             if (isGuardia) {
@@ -178,6 +183,9 @@ public class VistaController {
 
     @GetMapping({"/admin", "/admin/"})
     public String redireccionarAdmin(Authentication auth) {
+        if (auth != null && auth.getAuthorities().stream().anyMatch(a -> "ROLE_PADRE".equalsIgnoreCase(a.getAuthority()))) {
+            return "redirect:/padre/inicio";
+        }
         if (auth != null && auth.getAuthorities().stream().anyMatch(a -> a.getAuthority().contains("GUARDIA"))) {
             return "redirect:/admin/escaneo";
         }
@@ -273,5 +281,32 @@ public class VistaController {
     @GetMapping("/admin/alumnos/credenciales")
     public String vistaCredenciales() {
         return "admin/credenciales";
+    }
+
+    @GetMapping("/admin/calificaciones")
+    public String vistaCalificacionesAdmin() {
+        return "admin/calificaciones";
+    }
+
+    @GetMapping("/admin/padres")
+    public String vistaPadresAdmin() {
+        return "admin/padres";
+    }
+
+    @GetMapping("/padre/registro")
+    public String vistaRegistroPadre(Authentication auth) {
+        if (auth != null && auth.isAuthenticated() && !(auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken)) {
+            boolean isPadre = auth.getAuthorities().stream()
+                    .anyMatch(a -> "ROLE_PADRE".equalsIgnoreCase(a.getAuthority()));
+            if (isPadre) {
+                return "redirect:/padre/inicio";
+            }
+        }
+        return "padre/registro";
+    }
+
+    @GetMapping({"/padre", "/padre/", "/padre/inicio"})
+    public String vistaPortalPadre() {
+        return "padre/inicio";
     }
 }

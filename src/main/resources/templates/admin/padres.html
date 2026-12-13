@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title th:text="'Padres de Familia - ' + (${configSistema != null and configSistema['nombre_plantel'] != null ? configSistema['nombre_plantel'] : 'Control Escolar'})">Padres de Familia</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" th:href="@{/css/nav_tigre.css}">
+    <link rel="icon" type="image/png" href="/img/favicon.png">
+    <style>
+        :root { --guinda: #7b1b37; }
+        .text-guinda { color: var(--guinda); }
+        .btn-guinda { background-color: var(--guinda); color: #fff; border: none; border-radius: 50px; }
+        .btn-guinda:hover { background-color: #5a1428; color: #fff; }
+        .card-custom { border: none; border-radius: 15px; }
+        #page-content-wrapper { width: 100%; min-width: 0; }
+    </style>
+</head>
+<body class="bg-light">
+<div class="d-flex" id="wrapper">
+    <div th:replace="~{fragments/nav_lateral :: sidebar}"></div>
+
+    <div id="page-content-wrapper">
+        <div th:replace="~{fragments/header :: navbar('Padres de Familia', 'Administración de cuentas vinculadas al portal de tutores')}"></div>
+
+        <div class="container-fluid px-4 py-4">
+            <div class="card card-custom shadow-sm p-3 mb-4" style="border-top: 4px solid #7b1b37;">
+                <div class="row g-2 align-items-center">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold mb-1">Buscar tutor o número de control vinculado</label>
+                        <input type="text" id="buscarPadre" class="form-control" placeholder="Teléfono, nombre o No. de Control...">
+                    </div>
+                    <div class="col-md-6 text-md-end pt-md-3">
+                        <span class="badge bg-light text-dark border px-3 py-2">Total cuentas: <b id="cntPadres">0</b></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card card-custom shadow-sm overflow-hidden">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 text-center">
+                        <thead class="table-light small">
+                        <tr>
+                            <th>Teléfono</th>
+                            <th class="text-start">Nombre del Tutor</th>
+                            <th class="text-start">Hijos Vinculados</th>
+                            <th>Último Acceso</th>
+                            <th>Estatus</th>
+                            <th>Acciones</th>
+                        </tr>
+                        </thead>
+                        <tbody id="tbodyPadres">
+                        <tr><td colspan="6" class="py-4 text-muted small">Cargando cuentas...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script th:src="@{/js/padres_admin.js}" src="/js/padres_admin.js"></script>
+<script th:src="@{/js/app-init.js}"></script>
+<script th:src="@{/js/nav_tigre.js}"></script>
+</body>
+</html>

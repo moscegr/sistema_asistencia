@@ -1,0 +1,234 @@
+package com.cbtis134.sistema;
+
+import com.cbtis134.sistema.model.Alumno;
+import com.cbtis134.sistema.model.BoletaSemestral;
+import com.cbtis134.sistema.model.BoletaSemestral.MateriaCalificacion;
+import com.cbtis134.sistema.model.PadreFamilia;
+import com.cbtis134.sistema.repository.AlumnoRepository;
+import com.cbtis134.sistema.repository.PadreFamiliaRepository;
+import com.cbtis134.sistema.service.BoletaPdfService;
+import com.cbtis134.sistema.service.PadreFamiliaService;
+import com.cbtis134.sistema.service.SabanaSiseemsParserService;
+import com.cbtis134.sistema.service.SabanaSiseemsParserService.ResultadoParseo;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class PadreYCalificacionesTests {
+
+    @Test
+    void testNormalizarTelefono10FormatosMexicanos() {
+        assertEquals("7471234567", PadreFamiliaService.normalizarTelefono10("7471234567"));
+        assertEquals("7471234567", PadreFamiliaService.normalizarTelefono10("+52 747-123-4567"));
+        assertEquals("7471234567", PadreFamiliaService.normalizarTelefono10("5217471234567"));
+        assertEquals("7471234567", PadreFamiliaService.normalizarTelefono10("(747) 123 4567"));
+        assertNull(PadreFamiliaService.normalizarTelefono10("12345"));
+        assertNull(PadreFamiliaService.normalizarTelefono10(""));
+        assertNull(PadreFamiliaService.normalizarTelefono10(null));
+    }
+
+    @Test
+    void testPadreFamiliaNuncaSerializaPassword() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        PadreFamilia p = new PadreFamilia();
+        p.setTelefono("7471234567");
+        p.setNombre("MARIA LOPEZ");
+        p.setPassword("$2a$12$superSecretHash");
+        p.setHijosNcontrol(List.of("24312051340234"));
+
+        String json = mapper.writeValueAsString(p);
+        assertFalse(json.contains("superSecretHash"));
+        assertFalse(json.contains("\"password\""));
+
+        PadreFamilia des = mapper.readValue("{\"telefono\":\"7471234567\",\"password\":\"Clave1234\"}", PadreFamilia.class);
+        assertEquals("Clave1234", des.getPassword());
+    }
+
+    @Test
+    void testSabanaHtmlTable25Columnas() throws Exception {
+        String html = """
+                <html><head><meta charset="ISO-8859-1"></head><body>
+                <table border="1">
+                  <tr>
+                    <th>CLV_CENTRO</th><th>PLANTEL</th><th>CARRERA</th><th>GENERACION</th><th>TURNO</th>
+                    <th>SEMESTRE</th><th>GRUPO</th><th>NO CONTROL</th><th>NOMBRE</th><th>PATERNO</th><th>MATERNO</th>
+                    <th>CURP</th><th>NOMBRE ASIGNATURA</th><th>NOMBRE DOCENTE</th><th>RFC DOCENTE</th>
+                    <th>PERIODO 1</th><th>PERIODO 2</th><th>PERIODO 3</th><th>CALIFICACION</th>
+                    <th>ASISTENCIA PERIODO 1</th><th>ASISTENCIA PERIODO 2</th><th>ASISTENCIA PERIODO 3</th>
+                    <th>TIPO ACRED.</th><th>PERIODO</th><th>FIRMADO</th>
+                  </tr>
+                  <tr>
+                    <td>12DCT0001L</td><td>CBTIS NO. 134</td><td>CONSTRUCCIÓN</td><td>2024-2027</td><td>MATUTINO</td>
+                    <td>5</td><td>5D</td><td>24312051340234</td><td>JUAN CARLOS</td><td>ADAME</td><td>GARCÍA</td>
+                    <td>AAGJ080101HGR01</td><td>APLICACIONES DEL PENSAMIENTO MATEMÁTICO</td><td>DOCENTE PRUEBA</td><td>RFC001</td>
+                    <td>8</td><td>5</td><td></td><td></td>
+                    <td>21</td><td>15</td><td></td>
+                    <td>NA</td><td>SEMESTRAL 1 - 2026</td><td>NO</td>
+                  </tr>
+                  <tr>
+                    <td>12DCT0001L</td><td>CBTIS NO. 134</td><td>CONSTRUCCIÓN</td><td>2024-2027</td><td>MATUTINO</td>
+                    <td>5</td><td>5D</td><td>24312051340234</td><td>JUAN CARLOS</td><td>ADAME</td><td>GARCÍA</td>
+                    <td>AAGJ080101HGR01</td><td>Formación socioemocional V</td><td>DOCENTE ORIENTA</td><td>RFC002</td>
+                    <td>AC</td><td>AC</td><td></td><td></td>
+                    <td>7</td><td>5</td><td></td>
+                    <td>AC</td><td>SEMESTRAL 1 - 2026</td><td>NO</td>
+                  </tr>
+                  <tr>
+                    <td>12DCT0001L</td><td>CBTIS NO. 134</td><td>CONSTRUCCIÓN</td><td>2024-2027</td><td>MATUTINO</td>
+                    <td>5</td><td>5D</td><td>24312051340234</td><td>JUAN CARLOS</td><td>ADAME</td><td>GARCÍA</td>
+                    <td>AAGJ080101HGR01</td><td>MÓDULO IV. TOPOGRAFÍA</td><td></td><td></td>
+                    <td></td><td></td><td></td><td></td>
+                    <td></td><td></td><td></td>
+                    <td></td><td>SEMESTRAL 1 - 2026</td><td>NO</td>
+                  </tr>
+                </table></body></html>
+                """;
+
+        SabanaSiseemsParserService parser = new SabanaSiseemsParserService();
+        ResultadoParseo res = parser.parsear(
+                new ByteArrayInputStream(html.getBytes(Charset.forName("windows-1252"))),
+                "detalle_calificaciones.xls",
+                null
+        );
+
+        assertEquals(3, res.getTotalFilas());
+        assertEquals(1, res.getBoletas().size());
+        BoletaSemestral b = res.getBoletas().get(0);
+        assertEquals("24312051340234", b.getNoControl());
+        assertEquals("ADAME GARCÍA JUAN CARLOS", b.getNombreCompleto());
+        assertEquals("SEMESTRAL 1 - 2026", b.getPeriodo());
+        assertEquals(3, b.getMaterias().size());
+        assertEquals(2, b.getTotalMaterias()); // excluye módulo padre
+        assertEquals(1, b.getMateriasReprobadas());
+        assertEquals(6.5, b.getPromedioGeneral());
+        assertEquals("AC", b.getMaterias().get(1).getParcial1());
+        assertTrue(b.getMaterias().get(2).isEsModuloPadre());
+    }
+
+    @Test
+    void testSabanaXlsxPreservaNoControl14Digitos() throws Exception {
+        byte[] xlsxBytes;
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet s = wb.createSheet("Calificaciones");
+            Row h = s.createRow(0);
+            h.createCell(0).setCellValue("Periodo");
+            h.createCell(1).setCellValue("Grupo");
+            h.createCell(2).setCellValue("No. Control");
+            h.createCell(3).setCellValue("Nombre del Alumno");
+            h.createCell(4).setCellValue("Materia");
+            h.createCell(5).setCellValue("Parcial 1");
+            h.createCell(6).setCellValue("Parcial 2");
+
+            Row r = s.createRow(1);
+            r.createCell(0).setCellValue("SEMESTRAL 1 - 2026");
+            r.createCell(1).setCellValue("1A");
+            r.createCell(2).setCellValue("26312051340546");
+            r.createCell(3).setCellValue("ADAME GONZALEZ JUAN MANUEL");
+            r.createCell(4).setCellValue("Cultura Digital I");
+            r.createCell(5).setCellValue(10);
+            r.createCell(6).setCellValue(9);
+            wb.write(out);
+            xlsxBytes = out.toByteArray();
+        }
+
+        SabanaSiseemsParserService parser = new SabanaSiseemsParserService();
+        ResultadoParseo res = parser.parsear(new ByteArrayInputStream(xlsxBytes), "califs.xlsx", null);
+        assertEquals(1, res.getBoletas().size());
+        assertEquals("26312051340546", res.getBoletas().get(0).getNoControl());
+        assertEquals(9.5, res.getBoletas().get(0).getPromedioGeneral());
+    }
+
+    @Test
+    void testGenerarBoletaPdfValida() {
+        BoletaSemestral b = new BoletaSemestral();
+        b.setPlantel("CBTIS NO. 134");
+        b.setClvCentro("12DCT0001L");
+        b.setCarrera("CONSTRUCCIÓN");
+        b.setNoControl("24312051340234");
+        b.setNombreCompleto("ADAME GARCÍA JUAN CARLOS");
+        b.setSemestre("5");
+        b.setTurno("MATUTINO");
+        b.setGrupo("5D");
+        b.setGeneracion("2024-2027");
+        b.setPeriodo("SEMESTRAL 1 - 2026");
+        b.setFechaCorte("13/12/2026 14:00");
+        b.setPromedioGeneral(7.2);
+
+        MateriaCalificacion m1 = new MateriaCalificacion();
+        m1.setClaveMateria("30531-0007-23FE");
+        m1.setNombreAsignatura("APLICACIONES DEL PENSAMIENTO MATEMÁTICO");
+        m1.setParcial1("8");
+        m1.setParcial2("5");
+        m1.setAsistencia1("21");
+        m1.setAsistencia2("15");
+
+        MateriaCalificacion m2 = new MateriaCalificacion();
+        m2.setClaveMateria("30310-0005-23CA");
+        m2.setNombreAsignatura("Formación socioemocional V");
+        m2.setParcial1("AC");
+        m2.setParcial2("AC");
+        m2.setAsistencia1("7");
+        m2.setAsistencia2("5");
+
+        b.setMaterias(List.of(m1, m2));
+
+        BoletaPdfService pdfService = new BoletaPdfService();
+        byte[] pdf = pdfService.generarBoletaPdf(b);
+        assertNotNull(pdf);
+        assertTrue(pdf.length > 1024, "El PDF debe tener contenido real");
+        String header = new String(pdf, 0, 5, StandardCharsets.US_ASCII);
+        assertEquals("%PDF-", header);
+    }
+
+    @Test
+    void testValidacionIdentidadYProteccionIdorPadre() {
+        AlumnoRepository alumnoRepo = Mockito.mock(AlumnoRepository.class);
+        PadreFamiliaRepository padreRepo = Mockito.mock(PadreFamiliaRepository.class);
+
+        Alumno al = new Alumno();
+        al.setNcontrol("24312051340234");
+        al.setCurp("AAGJ080101HGR01");
+        al.setTeltutor("747-123-4567");
+        al.setTutor(Map.of("telefono2", "7479998877"));
+        Mockito.when(alumnoRepo.findFirstByNcontrolOrMatricula("24312051340234", "24312051340234"))
+                .thenReturn(Optional.of(al));
+
+        PadreFamiliaService service = new PadreFamiliaService(padreRepo, alumnoRepo, new BCryptPasswordEncoder(4), null);
+
+        // 1. Coincidencia válida con teléfono principal o secundario
+        assertNotNull(service.validarIdentidadHijo("24312051340234", "aagj080101hgr01", "7471234567"));
+        assertNotNull(service.validarIdentidadHijo("24312051340234", "AAGJ080101HGR01", "7479998877"));
+
+        // 2. CURP incorrecta -> mensaje genérico
+        IllegalArgumentException exCurp = assertThrows(IllegalArgumentException.class,
+                () -> service.validarIdentidadHijo("24312051340234", "OTRACURP", "7471234567"));
+        assertTrue(exCurp.getMessage().contains("no coinciden"));
+
+        // 3. Teléfono incorrecto -> mensaje genérico
+        IllegalArgumentException exTel = assertThrows(IllegalArgumentException.class,
+                () -> service.validarIdentidadHijo("24312051340234", "AAGJ080101HGR01", "7470000000"));
+        assertTrue(exTel.getMessage().contains("no coinciden"));
+
+        // 4. Protección Anti-IDOR
+        PadreFamilia padre = new PadreFamilia();
+        padre.setActivo(true);
+        padre.setHijosNcontrol(List.of("24312051340234"));
+        assertDoesNotThrow(() -> service.verificarPertenenciaHijo(padre, "24312051340234"));
+        assertThrows(AccessDeniedException.class, () -> service.verificarPertenenciaHijo(padre, "99999999999999"));
+    }
+}

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="'Portal Padres - ' + (${configSistema != null and configSistema['nombre_plantel'] != null ? configSistema['nombre_plantel'] : 'Control Escolar'})">Portal Padres</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <link rel="icon" type="image/png" href="/img/favicon.png">
+    <style>
+        :root { --guinda: #7b1b37; --guinda-dark: #5a1228; }
+        body { background-color: #f4f6f9; font-family: system-ui, -apple-system, sans-serif; }
+        .navbar-guinda { background: linear-gradient(135deg, #7b1b37 0%, #5a1228 100%); }
+        .text-guinda { color: var(--guinda); }
+        .btn-guinda { background-color: var(--guinda); color: #fff; border: none; }
+        .btn-guinda:hover { background-color: var(--guinda-dark); color: #fff; }
+        .hijo-card { cursor: pointer; transition: transform .18s, box-shadow .18s, border-color .18s; border: 2px solid transparent; border-radius: 14px; }
+        .hijo-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,0.08); }
+        .hijo-card.active { border-color: var(--guinda); background-color: #fff8fa; }
+        .nav-pills .nav-link { color: var(--guinda); font-weight: 600; }
+        .nav-pills .nav-link.active { background-color: var(--guinda); color: #fff; }
+        .card-portal { border: none; border-radius: 16px; box-shadow: 0 4px 16px rgba(0,0,0,0.05); }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-dark navbar-guinda shadow-sm sticky-top py-2 px-3">
+    <div class="container-xl d-flex align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <img th:src="${configSistema != null and configSistema['logo_plantel_url'] != null ? configSistema['logo_plantel_url'] : '/img/logo_aniversario.jpg'}"
+                 alt="Logo" style="width: 40px; height: 40px; border-radius: 50%; background: #fff; padding: 2px; object-fit: contain;"
+                 onerror="this.src='/img/logo_aniversario.jpg'">
+            <div class="text-white">
+                <div class="fw-bold lh-sm" th:text="${configSistema != null and configSistema['nombre_plantel'] != null ? configSistema['nombre_plantel'] : 'Portal Escolar'}">Portal Escolar</div>
+                <small class="text-white-50 d-block" id="lblPadreNombre">Portal Padres de Familia</small>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-sm btn-light rounded-pill fw-semibold" data-bs-toggle="modal" data-bs-target="#modalVincularHijo">
+                <i class="bi bi-person-plus-fill text-guinda me-1"></i><span class="d-none d-sm-inline">Vincular hijo</span>
+            </button>
+            <button class="btn btn-sm btn-outline-light rounded-pill" data-bs-toggle="modal" data-bs-target="#modalCambiarPwd" title="Cambiar contraseña">
+                <i class="bi bi-key"></i>
+            </button>
+            <a href="/logout" class="btn btn-sm btn-danger rounded-pill" title="Cerrar sesión">
+                <i class="bi bi-box-arrow-right"></i><span class="d-none d-sm-inline ms-1">Salir</span>
+            </a>
+        </div>
+    </div>
+</nav>
+
+<main class="container-xl py-4">
+    <!-- Selector de hijos vinculados -->
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold text-secondary text-uppercase small mb-0"><i class="bi bi-people-fill me-1 text-guinda"></i>Hijos Vinculados</h6>
+        <small class="text-muted" id="lblPadreTelefono"></small>
+    </div>
+    <div id="contenedorHijos" class="row g-3 mb-4">
+        <div class="col-12 text-center py-4 text-muted small">Cargando información de tus hijos...</div>
+    </div>
+
+    <!-- Expediente del hijo seleccionado -->
+    <div id="panelExpedienteHijo" class="d-none">
+        <div class="card card-portal p-3 p-md-4 mb-4">
+            <div class="d-flex flex-column flex-md-row align-items-center gap-3">
+                <img id="hijoFoto" src="/img/default_avatar.png" onerror="this.src='/img/default_avatar.png'"
+                     class="rounded-circle border shadow-sm" style="width: 88px; height: 88px; object-fit: cover;">
+                <div class="flex-grow-1 text-center text-md-start">
+                    <h4 id="hijoNombre" class="fw-bold mb-1 text-guinda">---</h4>
+                    <div class="d-flex flex-wrap justify-content-center justify-content-md-start gap-2 small">
+                        <span class="badge bg-light text-dark border" id="hijoControl">No. Control: ---</span>
+                        <span class="badge bg-light text-dark border" id="hijoGrupo">Grupo: ---</span>
+                        <span class="badge bg-light text-dark border" id="hijoEspecialidad">---</span>
+                        <span class="badge" id="hijoSemaforo">Semáforo</span>
+                    </div>
+                </div>
+                <div class="d-flex gap-2">
+                    <button id="btnDescargarBoletaTop" class="btn btn-danger rounded-pill px-3 fw-semibold d-none">
+                        <i class="bi bi-file-earmark-pdf-fill me-1"></i>Descargar Boleta PDF
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <ul class="nav nav-pills gap-2 mb-3 flex-nowrap overflow-auto pb-1" role="tablist">
+            <li class="nav-item">
+                <button class="nav-link active rounded-pill px-3 text-nowrap" data-bs-toggle="pill" data-bs-target="#tabPadreBoleta">
+                    <i class="bi bi-journal-check me-1"></i>Boleta y Calificaciones
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link rounded-pill px-3 text-nowrap" data-bs-toggle="pill" data-bs-target="#tabPadreAsistencias">
+                    <i class="bi bi-calendar2-check me-1"></i>Asistencia Plantel
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link rounded-pill px-3 text-nowrap" data-bs-toggle="pill" data-bs-target="#tabPadreSeguimiento">
+                    <i class="bi bi-clipboard2-pulse me-1"></i>Pases, Justificantes e Incidencias
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link rounded-pill px-3 text-nowrap" data-bs-toggle="pill" data-bs-target="#tabPadreCalendario">
+                    <i class="bi bi-calendar-event me-1"></i>Calendario Escolar
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content">
+            <div class="tab-pane fade show active" id="tabPadreBoleta">
+                <div class="card card-portal p-3 p-md-4" id="contenidoBoletaPadre"></div>
+            </div>
+
+            <div class="tab-pane fade" id="tabPadreAsistencias">
+                <div class="card card-portal p-3 p-md-4" id="contenidoAsistenciasPadre"></div>
+            </div>
+
+            <div class="tab-pane fade" id="tabPadreSeguimiento">
+                <div class="card card-portal p-3 p-md-4" id="contenidoSeguimientoPadre"></div>
+            </div>
+
+            <div class="tab-pane fade" id="tabPadreCalendario">
+                <div class="card card-portal p-3 p-md-4" id="contenidoCalendarioPadre"></div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- Modal Vincular Otro Hijo -->
+<div class="modal fade" id="modalVincularHijo" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow" style="border-radius: 16px;">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold text-guinda"><i class="bi bi-person-plus me-2"></i>Vincular Otro Hijo</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="formVincularHijo">
+                <div class="modal-body">
+                    <p class="small text-muted">El número de teléfono de tu sesión debe coincidir con el registrado como tutor del alumno.</p>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Número de Control</label>
+                        <input type="text" id="vincNcontrol" class="form-control text-uppercase" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">CURP del Alumno</label>
+                        <input type="text" id="vincCurp" class="form-control text-uppercase" maxlength="18" required>
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-light rounded-pill" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-guinda rounded-pill px-4">Vincular</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Cambiar Contraseña -->
+<div class="modal fade" id="modalCambiarPwd" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow" style="border-radius: 16px;">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold text-guinda"><i class="bi bi-key me-2"></i>Cambiar Contraseña</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="formCambiarPwd">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Contraseña Actual</label>
+                        <input type="password" id="pwdActual" class="form-control" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Nueva Contraseña (mín. 8 caracteres)</label>
+                        <input type="password" id="pwdNueva" class="form-control" minlength="8" required>
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-light rounded-pill" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-guinda rounded-pill px-4">Actualizar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script th:src="@{/js/padre_portal.js}" src="/js/padre_portal.js"></script>
+</body>
+</html>

@@ -2,6 +2,7 @@ package com.cbtis134.sistema.controller;
 
 import com.cbtis134.sistema.config.ImageOptimizer;
 import com.cbtis134.sistema.model.Usuario;
+import com.cbtis134.sistema.repository.PadreFamiliaRepository;
 import com.cbtis134.sistema.repository.UsuarioRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -29,10 +30,30 @@ public class UsuarioController {
     @Autowired
     private MongoTemplate mongoTemplate;
 
+    @Autowired(required = false)
+    private PadreFamiliaRepository padreRepository;
+
     @GetMapping("/me")
     public ResponseEntity<?> obtenerUsuarioActual(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()) {
             return ResponseEntity.status(401).body("No autenticado");
+        }
+        boolean isPadre = authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_PADRE".equalsIgnoreCase(a.getAuthority()));
+        if (isPadre) {
+            String tel = authentication.getName();
+            java.util.Map<String, Object> resp = new java.util.LinkedHashMap<>();
+            resp.put("rol", "PADRE");
+            resp.put("telefono", tel);
+            resp.put("correo", tel);
+            String nombrePadre = "PADRE / TUTOR";
+            if (padreRepository != null) {
+                nombrePadre = padreRepository.findByTelefono(tel)
+                        .map(p -> p.getNombre() != null ? p.getNombre().toUpperCase() : "PADRE / TUTOR")
+                        .orElse("PADRE / TUTOR");
+            }
+            resp.put("nombre", nombrePadre);
+            return ResponseEntity.ok(resp);
         }
         String correo = authentication.getName();
         return usuarioRepository.findByCorreoIgnoreCase(correo)

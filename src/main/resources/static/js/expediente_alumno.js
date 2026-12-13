@@ -333,6 +333,7 @@ async function verExpedienteDetalle(matricula) {
 
         // Renderizar Asistencia Semanal (Lunes a Viernes)
         renderizarAsistenciaSemanal();
+        cargarBoletasExpediente(mat);
 
         document.getElementById('seccionBuscador').classList.add('d-none');
         document.getElementById('vistaExpediente').classList.remove('d-none');
@@ -342,6 +343,73 @@ async function verExpedienteDetalle(matricula) {
     } catch (e) {
         Swal.fire("Error", e.message, "error");
     }
+}
+
+async function cargarBoletasExpediente(ncontrol) {
+    const cont = document.getElementById('contenedorBoletaExpediente');
+    if (!cont) return;
+    cont.innerHTML = '<div class="text-center py-4 text-muted small">Consultando boletas SISEEMS...</div>';
+    try {
+        const res = await fetch(`/api/calificaciones/alumno/${encodeURIComponent(ncontrol)}`);
+        if (!res.ok) throw new Error('No disponible');
+        const boletas = await res.json();
+        if (!Array.isArray(boletas) || boletas.length === 0) {
+            cont.innerHTML = '<div class="alert alert-light border text-center small mb-0"><i class="bi bi-info-circle me-1"></i>No hay calificaciones SISEEMS importadas aún para este alumno.</div>';
+            return;
+        }
+        window.boletasExpedienteActual = boletas;
+        renderizarBoletaExpediente(0);
+    } catch (e) {
+        cont.innerHTML = '<div class="alert alert-light border text-center small text-muted mb-0">Sin datos de calificaciones disponibles.</div>';
+    }
+}
+
+function renderizarBoletaExpediente(idx) {
+    const cont = document.getElementById('contenedorBoletaExpediente');
+    const boletas = window.boletasExpedienteActual || [];
+    const b = boletas[idx];
+    if (!cont || !b) return;
+
+    const escapeH = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const opts = boletas.map((item, i) => `<option value="${i}" ${i === idx ? 'selected' : ''}>${escapeH(item.periodo)} (${escapeH(item.semestre || '')}° ${escapeH(item.grupo || '')})</option>`).join('');
+
+    const filas = (b.materias || []).map(m => {
+        const esPadre = !!m.esModuloPadre;
+        const badgeC = (v) => {
+            if (!v) return '<span class="text-muted">—</span>';
+            const n = parseFloat(String(v).replace(',', '.'));
+            if (!isNaN(n) && n < 6) return `<span class="badge bg-danger-subtle text-danger fw-bold">${escapeH(v)}</span>`;
+            if (String(v).toUpperCase() === 'NA' || String(v).toUpperCase() === 'NP') return `<span class="badge bg-danger text-white">${escapeH(v)}</span>`;
+            return `<span class="fw-semibold">${escapeH(v)}</span>`;
+        };
+        return `<tr class="${esPadre ? 'table-secondary fw-semibold' : ''}">
+            <td class="text-start small">${escapeH(m.nombreAsignatura)}</td>
+            <td>${badgeC(m.parcial1)}</td>
+            <td>${badgeC(m.parcial2)}</td>
+            <td>${badgeC(m.parcial3)}</td>
+            <td class="text-muted small">${escapeH(m.asistencia1 || '—')} / ${escapeH(m.asistencia2 || '—')} / ${escapeH(m.asistencia3 || '—')}</td>
+            <td>${badgeC(m.calificacionFinal)}</td>
+        </tr>`;
+    }).join('');
+
+    cont.innerHTML = `
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <select class="form-select form-select-sm w-auto" onchange="renderizarBoletaExpediente(Number(this.value))">${opts}</select>
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-light text-dark border">Promedio: <b>${b.promedioGeneral ?? 'N/D'}</b></span>
+                <a class="btn btn-sm btn-danger rounded-pill px-3" href="/api/calificaciones/alumno/${encodeURIComponent(b.noControl)}/boleta.pdf?periodo=${encodeURIComponent(b.periodo)}" target="_blank">
+                    <i class="bi bi-file-earmark-pdf-fill me-1"></i>Descargar Boleta PDF
+                </a>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle text-center mb-0">
+                <thead class="table-light small">
+                    <tr><th class="text-start">Asignatura / Módulo</th><th>P1</th><th>P2</th><th>P3</th><th>Asist. (1/2/3)</th><th>Final</th></tr>
+                </thead>
+                <tbody>${filas}</tbody>
+            </table>
+        </div>`;
 }
 
 function llenarLista(contenedor, lista, formatoFn) {

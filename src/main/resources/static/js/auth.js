@@ -49,7 +49,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     } else if (urlParams.has('error')) {
         Swal.fire({
             title: 'Error de Acceso',
-            text: 'Correo institucional o contraseña incorrectos. Verifica tus datos o consulta al administrador.',
+            text: 'Correo institucional, teléfono de tutor o contraseña incorrectos. Verifica tus datos o consulta al plantel.',
             icon: 'error',
             confirmButtonColor: '#7b1b37'
         });
@@ -87,7 +87,7 @@ if (loginForm) {
 
         if (!emailVal || !passwordVal) {
             e.preventDefault();
-            return Swal.fire("Campos vacíos", "Por favor, ingresa correo y contraseña.", "warning");
+            return Swal.fire("Campos vacíos", "Por favor, ingresa tu usuario/teléfono y contraseña.", "warning");
         }
 
         const loader = document.getElementById('loader-overlay');

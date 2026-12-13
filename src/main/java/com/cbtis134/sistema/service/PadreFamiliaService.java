@@ -1,0 +1,236 @@
+package com.cbtis134.sistema.service;
+
+import com.cbtis134.sistema.model.Alumno;
+import com.cbtis134.sistema.model.PadreFamilia;
+import com.cbtis134.sistema.repository.AlumnoRepository;
+import com.cbtis134.sistema.repository.PadreFamiliaRepository;
+import org.bson.Document;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+
+/**
+ * Lógica de negocio, validación de identidad de 3 llaves y control anti-IDOR
+ * para cuentas de Padres de Familia / Tutores.
+ */
+@Service
+public class PadreFamiliaService {
+
+    private static final DateTimeFormatter TS_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final String ERROR_IDENTIDAD_GENERICO =
+            "Los datos ingresados no coinciden con nuestros registros escolares. " +
+            "Verifica el número de control, CURP y teléfono del tutor registrado en Control Escolar.";
+
+    private static final List<String> CLAVES_TELEFONO_TUTOR = List.of(
+            "telefono", "celular", "tel", "telefono2", "telefono_secundario",
+            "tel_madre", "tel_padre", "telefonoTutor", "teltutor"
+    );
+
+    private final PadreFamiliaRepository padreRepository;
+    private final AlumnoRepository alumnoRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final MongoTemplate mongoTemplate;
+
+    @Autowired
+    public PadreFamiliaService(
+            PadreFamiliaRepository padreRepository,
+            AlumnoRepository alumnoRepository,
+            PasswordEncoder passwordEncoder,
+            @Autowired(required = false) MongoTemplate mongoTemplate) {
+        this.padreRepository = padreRepository;
+        this.alumnoRepository = alumnoRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.mongoTemplate = mongoTemplate;
+    }
+
+    /**
+     * Normaliza un teléfono mexicano a 10 dígitos (eliminando espacios, guiones y prefijos +52 / 521 / 044).
+     * Retorna null si no es posible obtener exactamente 10 dígitos válidos.
+     */
+    public static String normalizarTelefono10(String raw) {
+        if (raw == null) return null;
+        String digitos = raw.replaceAll("\\D", "");
+        if (digitos.length() == 10) {
+            return digitos;
+        }
+        if (digitos.length() > 10 && digitos.length() <= 13) {
+            return digitos.substring(digitos.length() - 10);
+        }
+        return null;
+    }
+
+    public boolean coincideTelefonoTutor(Alumno alumno, String telefono10) {
+        if (alumno == null || telefono10 == null || telefono10.length() != 10) {
+            return false;
+        }
+        String telPrincipal = normalizarTelefono10(alumno.getTeltutor());
+        if (telefono10.equals(telPrincipal)) {
+            return true;
+        }
+        Map<String, Object> tutorMap = alumno.getTutor();
+        if (tutorMap != null) {
+            for (String clave : CLAVES_TELEFONO_TUTOR) {
+                Object val = tutorMap.get(clave);
+                if (val != null) {
+                    String telNorm = normalizarTelefono10(String.valueOf(val));
+                    if (telefono10.equals(telNorm)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    public Optional<Alumno> buscarAlumnoPorNcontrol(String ncontrolRaw) {
+        if (ncontrolRaw == null || ncontrolRaw.isBlank()) {
+            return Optional.empty();
+        }
+        String limpio = ncontrolRaw.trim().toUpperCase(Locale.ROOT);
+        Optional<Alumno> directo = alumnoRepository.findFirstByNcontrolOrMatricula(limpio, limpio);
+        if (directo.isPresent()) {
+            return directo;
+        }
+        if (mongoTemplate != null) {
+            try {
+                List<Criteria> crits = new ArrayList<>();
+                crits.add(Criteria.where("ncontrol").is(limpio));
+                crits.add(Criteria.where("matricula").is(limpio));
+                try {
+                    long num = Long.parseLong(limpio);
+                    crits.add(Criteria.where("ncontrol").is(num));
+                    crits.add(Criteria.where("matricula").is(num));
+                } catch (NumberFormatException ignored) {}
+
+                Query q = new Query(new Criteria().orOperator(crits.toArray(new Criteria[0])));
+                Document doc = mongoTemplate.findOne(q, Document.class, "alumnos");
+                if (doc != null) {
+                    return Optional.of(mongoTemplate.getConverter().read(Alumno.class, doc));
+                }
+            } catch (Exception ignored) {}
+        }
+        return Optional.empty();
+    }
+
+    public Alumno validarIdentidadHijo(String ncontrolRaw, String curpRaw, String telefono10) {
+        if (ncontrolRaw == null || ncontrolRaw.isBlank() || curpRaw == null || curpRaw.isBlank() || telefono10 == null) {
+            throw new IllegalArgumentException(ERROR_IDENTIDAD_GENERICO);
+        }
+        Alumno alumno = buscarAlumnoPorNcontrol(ncontrolRaw)
+                .orElseThrow(() -> new IllegalArgumentException(ERROR_IDENTIDAD_GENERICO));
+
+        String curpIngresada = curpRaw.trim().replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+        String curpRegistrada = alumno.getCurp() != null
+                ? alumno.getCurp().trim().replaceAll("\\s+", "").toUpperCase(Locale.ROOT)
+                : "";
+
+        if (curpRegistrada.isEmpty() || !curpRegistrada.equals(curpIngresada)) {
+            throw new IllegalArgumentException(ERROR_IDENTIDAD_GENERICO);
+        }
+
+        if (!coincideTelefonoTutor(alumno, telefono10)) {
+            throw new IllegalArgumentException(ERROR_IDENTIDAD_GENERICO);
+        }
+
+        return alumno;
+    }
+
+    public PadreFamilia registrarPadre(
+            String telefonoRaw,
+            String ncontrolRaw,
+            String curpRaw,
+            String passwordRaw,
+            String nombreOpcional) {
+
+        String telefono10 = normalizarTelefono10(telefonoRaw);
+        if (telefono10 == null) {
+            throw new IllegalArgumentException("Ingresa un número de teléfono válido a 10 dígitos.");
+        }
+        if (passwordRaw == null || passwordRaw.length() < 8) {
+            throw new IllegalArgumentException("La contraseña debe tener al menos 8 caracteres.");
+        }
+        if (padreRepository.existsByTelefono(telefono10)) {
+            throw new IllegalArgumentException("Ya existe una cuenta registrada con este número de teléfono. Inicia sesión con tu contraseña.");
+        }
+
+        Alumno alumno = validarIdentidadHijo(ncontrolRaw, curpRaw, telefono10);
+        String ncontrolCanonico = obtenerNcontrolCanonico(alumno, ncontrolRaw);
+
+        PadreFamilia padre = new PadreFamilia();
+        padre.setTelefono(telefono10);
+        padre.setPassword(passwordEncoder.encode(passwordRaw));
+        padre.setActivo(true);
+        padre.setHijosNcontrol(new ArrayList<>(List.of(ncontrolCanonico)));
+        padre.setFechaRegistro(LocalDateTime.now().format(TS_FMT));
+
+        String nombreResuelto = (nombreOpcional != null && !nombreOpcional.isBlank())
+                ? nombreOpcional.trim().toUpperCase(Locale.ROOT)
+                : ((alumno.getNombretutor() != null && !alumno.getNombretutor().isBlank())
+                        ? alumno.getNombretutor().trim().toUpperCase(Locale.ROOT)
+                        : "PADRE / TUTOR");
+        padre.setNombre(nombreResuelto);
+
+        return padreRepository.save(padre);
+    }
+
+    public PadreFamilia vincularHijo(String telefonoPadre, String ncontrolRaw, String curpRaw) {
+        String telefono10 = normalizarTelefono10(telefonoPadre);
+        if (telefono10 == null) {
+            throw new IllegalArgumentException("Sesión de tutor inválida.");
+        }
+        PadreFamilia padre = padreRepository.findByTelefono(telefono10)
+                .filter(PadreFamilia::isActivo)
+                .orElseThrow(() -> new AccessDeniedException("Cuenta de padre no encontrada o inactiva."));
+
+        Alumno alumno = validarIdentidadHijo(ncontrolRaw, curpRaw, telefono10);
+        String ncontrolCanonico = obtenerNcontrolCanonico(alumno, ncontrolRaw);
+
+        List<String> hijos = padre.getHijosNcontrol();
+        if (hijos.stream().noneMatch(h -> h.equalsIgnoreCase(ncontrolCanonico))) {
+            hijos.add(ncontrolCanonico);
+            padre.setHijosNcontrol(hijos);
+            return padreRepository.save(padre);
+        }
+        return padre;
+    }
+
+    public void verificarPertenenciaHijo(PadreFamilia padre, String ncontrol) {
+        if (padre == null || !padre.isActivo() || ncontrol == null || ncontrol.isBlank()) {
+            throw new AccessDeniedException("No tienes autorización para consultar este expediente.");
+        }
+        String target = ncontrol.trim().toUpperCase(Locale.ROOT);
+        boolean autorizado = padre.getHijosNcontrol().stream()
+                .filter(Objects::nonNull)
+                .anyMatch(h -> h.trim().toUpperCase(Locale.ROOT).equals(target));
+        if (!autorizado) {
+            throw new AccessDeniedException("No tienes autorización para consultar este expediente.");
+        }
+    }
+
+    public void actualizarUltimoAcceso(String telefono) {
+        String tel10 = normalizarTelefono10(telefono);
+        if (tel10 == null) return;
+        try {
+            padreRepository.findByTelefono(tel10).ifPresent(p -> {
+                p.setUltimoAcceso(LocalDateTime.now().format(TS_FMT));
+                padreRepository.save(p);
+            });
+        } catch (Exception ignored) {}
+    }
+
+    public String obtenerNcontrolCanonico(Alumno alumno, String fallback) {
+        String nc = alumno.getNcontrol() != null ? alumno.getNcontrol().trim() : "";
+        if (nc.isEmpty() && fallback != null) {
+            nc = fallback.trim();
+        }
+        return nc.toUpperCase(Locale.ROOT);
+    }
+}
