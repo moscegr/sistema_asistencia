@@ -7,7 +7,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -322,8 +324,101 @@ public class AlumnoController {
         }
     }
 
+    /**
+     * Cuando se corrige/cambia el número de control de un alumno existente,
+     * migra su archivo de fotografía en disco y actualiza las referencias históricas
+     * en todas las colecciones relacionadas para no dejar datos huérfanos.
+     */
+    private void migrarReferenciasMatricula(String matriculaAnterior, String matriculaNueva, Alumno alumnoActualizado) {
+        if (matriculaAnterior == null || matriculaAnterior.isBlank()
+                || matriculaNueva == null || matriculaNueva.isBlank()
+                || matriculaAnterior.equalsIgnoreCase(matriculaNueva)) {
+            return;
+        }
+
+        // 1. Migrar fotografía del alumno al nuevo nombre de archivo (/uploads/alumnos/{matriculaNueva}.jpg)
+        String rutaVieja = "/uploads/alumnos/" + matriculaAnterior + ".jpg";
+        String rutaNueva = "/uploads/alumnos/" + matriculaNueva + ".jpg";
+        String b64 = alumnoActualizado.getFotoBase64();
+        if ((b64 == null || !ImageOptimizer.esBase64Imagen(b64)) && ImageOptimizer.existeArchivoEnDisco(rutaVieja)) {
+            b64 = ImageOptimizer.leerArchivoDiscoComoBase64(rutaVieja);
+            if (b64 != null) {
+                alumnoActualizado.setFotoBase64(b64);
+            }
+        }
+        if (b64 != null && ImageOptimizer.esBase64Imagen(b64)) {
+            ImageOptimizer.restaurarArchivoEnDisco("alumnos", matriculaNueva + ".jpg", b64);
+            alumnoActualizado.setFotoUrl(rutaNueva);
+            ImageOptimizer.eliminarArchivoDisco(rutaVieja);
+        } else if (alumnoActualizado.getFotoUrl() != null && alumnoActualizado.getFotoUrl().contains(matriculaAnterior)) {
+            alumnoActualizado.setFotoUrl(rutaNueva);
+        }
+
+        // 2. Actualizar colecciones relacionadas en MongoDB en cascada
+        if (mongoTemplate == null) return;
+        try {
+            mongoTemplate.updateMulti(
+                    new Query(Criteria.where("matricula").is(matriculaAnterior)),
+                    new Update().set("matricula", matriculaNueva),
+                    "registros_diarios");
+
+            mongoTemplate.updateMulti(
+                    new Query(Criteria.where("matricula").is(matriculaAnterior)),
+                    new Update().set("matricula", matriculaNueva),
+                    "pases_salida");
+
+            mongoTemplate.updateMulti(
+                    new Query(Criteria.where("matricula").is(matriculaAnterior)),
+                    new Update().set("matricula", matriculaNueva),
+                    "justificantes");
+            mongoTemplate.updateMulti(
+                    new Query(Criteria.where("ncontrol").is(matriculaAnterior)),
+                    new Update().set("ncontrol", matriculaNueva),
+                    "justificantes");
+
+            mongoTemplate.updateMulti(
+                    new Query(Criteria.where("matricula").is(matriculaAnterior)),
+                    new Update().set("matricula", matriculaNueva),
+                    "incidencias");
+            mongoTemplate.updateMulti(
+                    new Query(Criteria.where("ncontrol").is(matriculaAnterior)),
+                    new Update().set("ncontrol", matriculaNueva),
+                    "incidencias");
+
+            mongoTemplate.updateMulti(
+                    new Query(Criteria.where("noControl").is(matriculaAnterior)),
+                    new Update().set("noControl", matriculaNueva),
+                    "boletas_siseems");
+
+            // Actualizar vínculos en cuentas de Padres de Familia (padres.hijosNcontrol)
+            List<org.bson.Document> padres = mongoTemplate.find(
+                    new Query(Criteria.where("hijosNcontrol").is(matriculaAnterior)),
+                    org.bson.Document.class,
+                    "padres");
+            for (org.bson.Document p : padres) {
+                Object rawHijos = p.get("hijosNcontrol");
+                if (rawHijos instanceof List<?> lista) {
+                    java.util.LinkedHashSet<String> nuevosHijos = new java.util.LinkedHashSet<>();
+                    for (Object item : lista) {
+                        if (item == null) continue;
+                        String val = String.valueOf(item).trim();
+                        if (val.equalsIgnoreCase(matriculaAnterior)) {
+                            nuevosHijos.add(matriculaNueva);
+                        } else if (!val.isEmpty()) {
+                            nuevosHijos.add(val);
+                        }
+                    }
+                    p.put("hijosNcontrol", new java.util.ArrayList<>(nuevosHijos));
+                    mongoTemplate.save(p, "padres");
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("[ALUMNOS] Aviso al migrar referencias de matrícula " + matriculaAnterior + " -> " + matriculaNueva + ": " + e.getMessage());
+        }
+    }
+
     @PostMapping
-    public Alumno guardar(@RequestBody Alumno alumno) {
+    public ResponseEntity<?> guardar(@RequestBody Alumno alumno) {
         Alumno existente = null;
         if (alumno.getId() != null && !alumno.getId().isBlank()) {
             existente = alumnoRepository.findById(alumno.getId()).orElse(null);
@@ -335,16 +430,38 @@ public class AlumnoController {
                 existente = alumnoRepository.findFirstByNcontrolOrMatricula(cleanKey, cleanKey).orElse(null);
             }
         }
+
+        String matriculaAnterior = existente != null
+                ? sanitizarAlfanumerico(existente.getNcontrol() != null ? existente.getNcontrol() : existente.getMatricula())
+                : null;
+        String matriculaNueva = sanitizarAlfanumerico(alumno.getNcontrol() != null ? alumno.getNcontrol() : alumno.getMatricula());
+
+        // Validar que el nuevo número de control no pertenezca ya a otro alumno distinto
+        if (existente != null && matriculaNueva != null && !matriculaNueva.isBlank()
+                && !matriculaNueva.equalsIgnoreCase(matriculaAnterior)) {
+            java.util.Optional<Alumno> conflicto = alumnoRepository.findFirstByNcontrolOrMatricula(matriculaNueva, matriculaNueva);
+            if (conflicto.isPresent() && !java.util.Objects.equals(conflicto.get().getId(), existente.getId())) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(java.util.Map.of(
+                        "error", "El número de control " + matriculaNueva + " ya está registrado en otro estudiante."
+                ));
+            }
+        }
+
         String telAnterior = existente != null ? existente.getTeltutor() : null;
         if (existente != null) {
             preservarMultimediaExistente(alumno, existente);
         }
         sanitizarAlumno(alumno);
+        if (existente != null && matriculaAnterior != null && !matriculaAnterior.isBlank()
+                && matriculaNueva != null && !matriculaNueva.isBlank()
+                && !matriculaAnterior.equalsIgnoreCase(matriculaNueva)) {
+            migrarReferenciasMatricula(matriculaAnterior, matriculaNueva, alumno);
+        }
         Alumno guardado = alumnoRepository.save(alumno);
         if (padreFamiliaService != null) {
             padreFamiliaService.sincronizarAlumnoHaciaTutor(guardado, telAnterior);
         }
-        return guardado;
+        return ResponseEntity.ok(guardado);
     }
 
     @PatchMapping("/{matricula}/estado")
@@ -412,13 +529,30 @@ public class AlumnoController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Alumno> actualizar(@PathVariable String id, @RequestBody Alumno alumnoActualizado) {
+    public ResponseEntity<?> actualizar(@PathVariable String id, @RequestBody Alumno alumnoActualizado) {
         return alumnoRepository.findById(id)
                 .map(existente -> {
+                    String matriculaAnterior = sanitizarAlfanumerico(existente.getNcontrol() != null ? existente.getNcontrol() : existente.getMatricula());
+                    String matriculaNueva = sanitizarAlfanumerico(alumnoActualizado.getNcontrol() != null ? alumnoActualizado.getNcontrol() : alumnoActualizado.getMatricula());
+
+                    if (matriculaNueva != null && !matriculaNueva.isBlank() && !matriculaNueva.equalsIgnoreCase(matriculaAnterior)) {
+                        java.util.Optional<Alumno> conflicto = alumnoRepository.findFirstByNcontrolOrMatricula(matriculaNueva, matriculaNueva);
+                        if (conflicto.isPresent() && !java.util.Objects.equals(conflicto.get().getId(), existente.getId())) {
+                            return ResponseEntity.status(HttpStatus.CONFLICT).body(java.util.Map.of(
+                                    "error", "El número de control " + matriculaNueva + " ya está registrado en otro estudiante."
+                            ));
+                        }
+                    }
+
                     String telAnterior = existente.getTeltutor();
                     preservarMultimediaExistente(alumnoActualizado, existente);
                     sanitizarAlumno(alumnoActualizado);
                     alumnoActualizado.setId(id);
+                    if (matriculaAnterior != null && !matriculaAnterior.isBlank()
+                            && matriculaNueva != null && !matriculaNueva.isBlank()
+                            && !matriculaAnterior.equalsIgnoreCase(matriculaNueva)) {
+                        migrarReferenciasMatricula(matriculaAnterior, matriculaNueva, alumnoActualizado);
+                    }
                     Alumno guardado = alumnoRepository.save(alumnoActualizado);
                     if (padreFamiliaService != null) {
                         padreFamiliaService.sincronizarAlumnoHaciaTutor(guardado, telAnterior);

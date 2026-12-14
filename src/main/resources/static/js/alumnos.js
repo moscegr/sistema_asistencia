@@ -61,7 +61,7 @@ async function verificarEdicion() {
 
             if (document.getElementById('matricula')) {
                 document.getElementById('matricula').value = limpiarTextoSinAcentos(d.ncontrol || d.matricula).replace(/[^A-Z0-9]/g, '');
-                document.getElementById('matricula').readOnly = true;
+                document.getElementById('matricula').readOnly = false;
             }
             if (document.getElementById('curp')) document.getElementById('curp').value = limpiarTextoSinAcentos(d.curp).replace(/[^A-Z0-9]/g, '');
             if (document.getElementById('genero')) {
@@ -438,7 +438,16 @@ if (formAlumno) {
                 body: JSON.stringify(alumnoObj)
             });
 
-            if (!res.ok) throw new Error("Error al guardar alumno en servidor.");
+            if (!res.ok) {
+                let errMsg = "Error al guardar alumno en servidor.";
+                try {
+                    const errBody = await res.json();
+                    if (errBody && (errBody.error || errBody.mensaje)) {
+                        errMsg = errBody.error || errBody.mensaje;
+                    }
+                } catch (_) {}
+                throw new Error(errMsg);
+            }
 
             Swal.fire("Éxito", "Estudiante guardado correctamente con su foto de perfil.", "success")
                 .then(() => window.location.href = "/admin/alumnos");
