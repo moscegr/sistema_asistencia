@@ -132,19 +132,27 @@ async function procesarCargaMasiva() {
 
             for (let i = 0; i < jsonDatosPendientes.length; i++) {
                 const row = jsonDatosPendientes[i];
-                const r = Object.keys(row).reduce((acc, key) => { 
-                    const cleanKey = key.toLowerCase().replace(/[^a-z0-9]/g, '_').replace(/_+/g, '_');
-                    acc[cleanKey] = row[key]; 
-                    return acc; 
+                const r = Object.keys(row).reduce((acc, key) => {
+                    const cleanKey = String(key || '')
+                        .normalize("NFD")
+                        .replace(/[\u0300-\u036f]/g, "")
+                        .toLowerCase()
+                        .replace(/[^a-z0-9]/g, '_')
+                        .replace(/_+/g, '_')
+                        .replace(/^_|_$/g, '');
+                    if (cleanKey) acc[cleanKey] = row[key];
+                    return acc;
                 }, {});
 
-                const matricula = limpiarSinAcentos(r.matricula || r.no_control || r.no__control || r.control || r.ncontrol || "").replace(/[^A-Z0-9]/g, "");
+                const matricula = limpiarSinAcentos(
+                    r.matricula || r.no_control || r.n_control || r.num_control || r.numero_control || r.numero_de_control || r.control || r.ncontrol || ""
+                ).replace(/[^A-Z0-9]/g, "");
                 const curp = limpiarSinAcentos(r.curp || "").replace(/[^A-Z0-9]/g, "");
-                const teltutor = String(r.teltutor || r.telefono_del_tutor || r.telefono_tutor || "").replace(/[^0-9]/g, "");
+                const teltutor = String(r.teltutor || r.tel_tutor || r.telefono_del_tutor || r.telefono_tutor || "").replace(/[^0-9]/g, "");
 
-                let nombre = limpiarSinAcentos(r.nombre || "");
-                let apepat = limpiarSinAcentos(r.apepat || r.apellido_paterno || "");
-                let apemat = limpiarSinAcentos(r.apemat || r.apellido_materno || "");
+                let nombre = limpiarSinAcentos(r.nombre || r.nombres || "");
+                let apepat = limpiarSinAcentos(r.apepat || r.ape_paterno || r.apellido_paterno || r.primer_apellido || "");
+                let apemat = limpiarSinAcentos(r.apemat || r.ape_materno || r.apellido_materno || r.segundo_apellido || "");
 
                 if (nombre && !apepat) {
                     const partes = nombre.split(" ");
@@ -248,6 +256,13 @@ async function procesarCargaMasiva() {
                 matriculasVistasEnArchivo.add(matricula);
                 const textoUnicoQR = `${matricula}|${nombreCompleto}`.substring(0, 48).trim();
 
+                const rawEstatus = limpiarSinAcentos(r.estatus || r.estatus_escolar || "");
+                const estatusFinal = rawEstatus
+                    ? (rawEstatus === "BAJA" ? "Baja" : (rawEstatus === "EGRESADO" ? "Egresado" : (rawEstatus === "INACTIVO" ? "Inactivo" : "Activo")))
+                    : "Activo";
+                const rawSemaforo = limpiarSinAcentos(r.semaforo || r.color_semaforo || "");
+                const semaforoFinal = rawSemaforo === "ROJO" ? "Rojo" : (rawSemaforo === "AMARILLO" ? "Amarillo" : "Verde");
+
                 alumnosNuevosPendientes.push({
                     ncontrol: matricula,
                     matricula: matricula,
@@ -257,20 +272,20 @@ async function procesarCargaMasiva() {
                     apemat: apemat,
                     primerApellido: apepat,
                     segundoApellido: apemat,
-                    genero: limpiarSinAcentos(r.genero || r.sexo || "N/A").substring(0,1), 
-                    email: String(r.email || r.correo_electronico || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "").toLowerCase(),
-                    celular: String(r.celular || r.telefono_celular_alumno || r.numero_celular || "").replace(/[^0-9]/g, ""),
-                    direccion: limpiarSinAcentos(r.direccion || "N/A"),
+                    genero: limpiarSinAcentos(r.genero || r.sexo || "N/A").substring(0, 1),
+                    email: String(r.email || r.correo || r.correo_electronico || r.email_institucional || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "").toLowerCase(),
+                    celular: String(r.celular || r.celular_estudiante || r.telefono_celular_alumno || r.numero_celular || r.telefono || "").replace(/[^0-9]/g, ""),
+                    direccion: limpiarSinAcentos(r.direccion || r.direccion_completa || r.domicilio || "N/A"),
                     especialidad: especialidadFinal,
                     grado: gradoFinal,
                     grupo: grupoFinal,
                     turno: turnoFinal,
-                    estatus_escolar: "Activo",
-                    estatus: "Activo",
-                    color_semaforo: "Verde",
-                    nombretutor: limpiarSinAcentos(r.tutor || r.nombre_tutor || r.nombre_del_tutor || r.nombre_tutor_ || "PENDIENTE"),
+                    estatus_escolar: estatusFinal,
+                    estatus: estatusFinal,
+                    color_semaforo: semaforoFinal,
+                    nombretutor: limpiarSinAcentos(r.tutor || r.nombre_tutor || r.nombre_del_tutor || "PENDIENTE"),
                     teltutor: teltutor,
-                    ocupaciontutor: limpiarSinAcentos(r.ocupacion || r.ocupacion_del_tutor || "N/A"),
+                    ocupaciontutor: limpiarSinAcentos(r.ocupacion || r.ocupacion_tutor || r.ocupacion_del_tutor || "N/A"),
                     qrCode: textoUnicoQR,
                     qr_texto: textoUnicoQR,
                     fecharegistro: new Date().toISOString()
@@ -650,33 +665,47 @@ async function descargarExcelFiltrado() {
         if (filtrados.length === 0) throw new Error("No hay registros que coincidan con la búsqueda.");
 
         const data = filtrados.map(d => {
-            const mat = d.ncontrol || d.matricula;
+            const mat = String(d.ncontrol || d.matricula || "").trim();
             const pat = d.apepat || d.primerApellido || '';
             const matApe = d.apemat || d.segundoApellido || '';
 
             return {
-                "Matrícula": mat,
+                "Matricula": mat,
                 "CURP": d.curp || "",
-                "Género": d.genero || "",
-                "Nombre": d.nombre,
-                "Ape. Paterno": pat,
-                "Ape. Materno": matApe,
-                "Correo": d.email || "",
+                "Nombre": d.nombre || "",
+                "ApePat": pat,
+                "ApeMat": matApe,
+                "Genero": d.genero || "",
+                "Email": d.email || "",
                 "Celular": d.celular || "",
-                "Dirección": d.direccion || "",
+                "Direccion": d.direccion || "",
                 "Especialidad": d.especialidad || "",
                 "Grado": d.grado || "",
                 "Grupo": d.grupo || "",
                 "Turno": d.turno || "",
                 "Estatus": d.estatus_escolar || d.estatus || "Activo",
-                "Semáforo": d.color_semaforo || "Verde",
+                "Semaforo": d.color_semaforo || "Verde",
                 "Tutor": d.nombretutor || "",
-                "Tel. Tutor": d.teltutor || "",
-                "Ocupación Tutor": d.ocupaciontutor || "N/A"
+                "TelTutor": d.teltutor || "",
+                "Ocupacion": d.ocupaciontutor || "N/A"
             };
         });
 
         const ws = XLSX.utils.json_to_sheet(data);
+        // Asegurar que la columna Matricula (col A) se guarde explícitamente como texto
+        for (let rowIdx = 1; rowIdx <= data.length; rowIdx++) {
+            const cellRef = XLSX.utils.encode_cell({ r: rowIdx, c: 0 });
+            if (ws[cellRef]) {
+                ws[cellRef].t = 's';
+                ws[cellRef].v = String(ws[cellRef].v ?? '');
+            }
+        }
+        ws['!cols'] = [
+            { wch: 18 }, { wch: 20 }, { wch: 22 }, { wch: 16 }, { wch: 16 },
+            { wch: 8 }, { wch: 28 }, { wch: 14 }, { wch: 30 }, { wch: 30 },
+            { wch: 8 }, { wch: 8 }, { wch: 12 }, { wch: 10 }, { wch: 10 },
+            { wch: 26 }, { wch: 14 }, { wch: 18 }
+        ];
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, "Base_Datos_Alumnos");
         
