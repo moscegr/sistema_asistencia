@@ -2,40 +2,12 @@ let padrePerfil = null;
 let hijoSeleccionado = null;
 let expedienteActual = null;
 let periodoBoletaIdx = 0;
-let docPadreArchivoNombre = 'Documento_Escolar';
-let docPadreTipo = 'pase';
-let docPadreHtmlOficial = '';
-
-const PUNTOS_OFICIALES_INCIDENCIA = [
-    "NO PORTA EL UNIFORME CORRECTAMENTE",
-    "NO CUMPLE CON LOS TRABAJOS ESCOLARES",
-    "UTILIZAR LENGUAJE SOEZ",
-    "PROVOCAR DESORDEN EN LOS PASILLOS O AULAS",
-    "FALTA DE RESPETO A SUS COMPAÑEROS",
-    "FALTA DE RESPETO A PERSONAL DOCENTE, ADMINISTRATIVO O SERVICIOS",
-    "NO PORTA CREDENCIAL",
-    "CABELLO LARGO, TATUAJES VISIBLES, PERFORACIONES (PIERCING), CABELLO TEÑIDO, UÑAS EXTRAVAGANTES (MUJERES)",
-    "DAÑOS A LA INFRAESTRUCTURA DEL PLANTEL",
-    "FUMAR DENTRO DE LAS INSTALACIONES EDUCATIVAS (VAPEADOR, CIGARRO)",
-    "PRESENTARSE BAJO LOS EFECTOS DEL ALCOHOL U OTRA SUSTANCIA NOCIVA",
-    "FALTA DE RESPETO A LOS SÍMBOLOS PATRIOS",
-    "FALTAS A LA MORAL Y BUENAS COSTUMBRES",
-    "UTILIZAR DISPOSITIVO ELECTRÓNICO ESTANDO EN CLASES",
-    "AUSENTISMO EN CLASES",
-    "PORTAR OBJETOS NO PERMITIDOS POR LA INSTITUCION EDUCATIVA",
-    "OTRO (ESPECIFIQUE)"
-];
-
-const MESES_ES = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
-
-function normalizarSinAcentos(txt) {
-    return String(txt ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
-}
+let offsetSemanaPadre = 0;
 
 function esc(str) {
-    return String(str ?? '').replace(/[&<>"']/g, c => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    }[c]));
+    return window.FormatosOficiales
+        ? window.FormatosOficiales.esc(str)
+        : String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 function colorSemaforoCss(sem) {
@@ -44,6 +16,15 @@ function colorSemaforoCss(sem) {
     if (s === 'AMARILLO') return '#ffc107';
     return '#198754';
 }
+
+function activarTabPadre(targetSelector) {
+    const btn = document.querySelector(`#tabsPadreExpediente button[data-bs-target="${targetSelector}"]`);
+    if (btn && typeof bootstrap !== 'undefined') {
+        bootstrap.Tab.getOrCreateInstance(btn).show();
+        btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+}
+window.activarTabPadre = activarTabPadre;
 
 document.addEventListener('DOMContentLoaded', () => {
     cargarPerfilPadre();
@@ -114,16 +95,16 @@ async function cargarPerfilPadre(seleccionarNcontrol = null) {
                 ? `<span class="badge bg-danger">${h.materiasReprobadas} mat. en riesgo</span>`
                 : `<span class="badge bg-success-subtle text-success border">Al corriente</span>`;
             return `
-                <div class="col-12 col-md-6 col-lg-4">
-                    <div class="card hijo-card p-3 shadow-sm ${activo ? 'active' : ''}" data-nc="${esc(h.ncontrol)}">
-                        <div class="d-flex align-items-center gap-3 min-w-0">
+                <div class="col-12 col-sm-6 col-lg-4">
+                    <div class="card hijo-card p-2 p-sm-3 shadow-sm ${activo ? 'active' : ''}" data-nc="${esc(h.ncontrol)}">
+                        <div class="d-flex align-items-center gap-2 gap-sm-3 min-w-0">
                             <img src="${esc(h.fotoUrl)}" onerror="this.src='/img/default_avatar.png'"
-                                 class="rounded-circle border flex-shrink-0" style="width: 50px; height: 50px; object-fit: cover;">
+                                 class="rounded-circle border flex-shrink-0" style="width: 48px; height: 48px; object-fit: cover;">
                             <div class="min-w-0 flex-grow-1">
-                                <div class="fw-bold text-guinda lh-sm text-break">${esc(h.nombreCompleto)}</div>
-                                <div class="small text-muted text-truncate mt-1">${esc(h.ncontrol)} · ${esc(h.grado || '')}° ${esc(h.grupo || '')}</div>
+                                <div class="fw-bold text-guinda lh-sm text-break small">${esc(h.nombreCompleto)}</div>
+                                <div class="text-muted text-truncate mt-1" style="font-size: 0.78rem;">${esc(h.ncontrol)} · ${esc(h.grado || '')}° ${esc(h.grupo || '')}</div>
                                 <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
-                                    <span class="badge bg-light text-dark border">Prom: ${h.promedio ?? 'N/D'}</span>
+                                    <span class="badge bg-light text-dark border">Prom: ${esc(h.promedio ?? 'N/D')}</span>
                                     ${alertaHtml}
                                 </div>
                             </div>
@@ -153,31 +134,101 @@ async function seleccionarHijo(ncontrol) {
         if (!res.ok) throw new Error('No fue posible consultar el expediente.');
         expedienteActual = await res.json();
         periodoBoletaIdx = 0;
+        offsetSemanaPadre = 0;
         renderizarExpedienteHijo();
     } catch (err) {
         Swal.fire('Error', err.message, 'error');
     }
 }
 
+function renderizarQrAlumno(textoQr, ncontrol) {
+    const cont = document.getElementById('hijoQrContainer');
+    const cap = document.getElementById('hijoQrCaption');
+    if (cap) cap.innerText = ncontrol || '---';
+    if (!cont) return;
+
+    cont.innerHTML = '';
+    const raw = String(textoQr || ncontrol || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^\x20-\x7E]/g, '')
+        .trim() || String(ncontrol || '0000');
+
+    if (typeof QRCode === 'undefined') {
+        cont.innerHTML = '<small class="text-muted">QR no disponible</small>';
+        return;
+    }
+
+    try {
+        new QRCode(cont, {
+            text: raw,
+            width: 132,
+            height: 132,
+            colorDark: '#000000',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.L
+        });
+    } catch (e) {
+        cont.innerHTML = '';
+        new QRCode(cont, {
+            text: String(ncontrol || '0000'),
+            width: 132,
+            height: 132,
+            colorDark: '#000000',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.L
+        });
+    }
+}
+
 function renderizarExpedienteHijo() {
     if (!expedienteActual) return;
     const al = expedienteActual.alumno || {};
+    const pases = expedienteActual.pasesSalida || [];
+    const justs = expedienteActual.justificantes || [];
+    const incs = expedienteActual.incidencias || [];
+
     document.getElementById('panelExpedienteHijo').classList.remove('d-none');
 
+    // Panel guinda izquierdo (estilo Expediente Digital)
     document.getElementById('hijoFoto').src = al.fotoUrl || '/img/default_avatar.png';
     document.getElementById('hijoNombre').innerText = al.nombreCompleto || al.ncontrol || '---';
-    document.getElementById('hijoControl').innerText = `No. Control: ${al.ncontrol || '---'}`;
-    document.getElementById('hijoGrupo').innerText = `${al.grado || ''}° "${al.grupo || ''}" · ${al.turno || ''}`;
-    document.getElementById('hijoEspecialidad').innerText = al.especialidad || 'N/A';
+    document.getElementById('hijoControl').innerText = al.ncontrol || '---';
+    document.getElementById('hijoGrupo').innerText = `${al.grado || ''}° "${al.grupo || ''}" · ${al.turno || 'Matutino'}`;
+    document.getElementById('hijoEspecialidad').innerText = al.especialidad || 'SIN ESPECIALIDAD';
+    document.getElementById('hijoCurp').innerText = al.curp || 'N/D';
+    document.getElementById('hijoTutorNombre').innerText = al.nombreTutor || (padrePerfil && padrePerfil.nombre) || 'No registrado';
+    document.getElementById('hijoTutorTel').innerText = al.teltutor || (padrePerfil && padrePerfil.telefono) || 'No registrado';
 
+    const sem = String(al.colorSemaforo || 'Verde').toUpperCase();
     const semEl = document.getElementById('hijoSemaforo');
-    semEl.innerText = `Semáforo: ${(al.colorSemaforo || 'Verde').toUpperCase()}`;
-    semEl.style.backgroundColor = colorSemaforoCss(al.colorSemaforo);
-    semEl.className = 'badge text-white';
+    semEl.innerText = sem;
+    semEl.style.backgroundColor = colorSemaforoCss(sem);
+    semEl.className = sem === 'AMARILLO' ? 'badge text-dark fw-bold px-2 py-1' : 'badge text-white fw-bold px-2 py-1';
 
+    const cajaMed = document.getElementById('hijoCajaMedica');
+    const pads = Array.isArray(al.padecimientos) ? al.padecimientos : [];
+    if (pads.length > 0) {
+        const nombres = pads.map(p => p.condicion || p.nombre || p.padecimiento || p.descripcion || 'Condición registrada').filter(Boolean);
+        cajaMed.innerHTML = `<div class="fw-bold text-warning mb-1"><i class="bi bi-heart-pulse-fill me-1"></i>Condiciones registradas:</div>
+            <div class="small text-white">${esc(nombres.join(', '))}</div>`;
+    } else {
+        cajaMed.innerHTML = `<i class="bi bi-check-circle-fill text-success me-1"></i>Sin condiciones médicas graves`;
+    }
+
+    renderizarQrAlumno(al.qrTexto || al.ncontrol, al.ncontrol);
+
+    // 3 KPIs clicables
+    document.getElementById('kpiPadrePases').innerText = pases.length;
+    document.getElementById('kpiPadreJustificantes').innerText = justs.length;
+    document.getElementById('kpiPadreIncidencias').innerText = incs.length;
+
+    // Render de las 6 pestañas
     renderizarTabBoleta();
     renderizarTabAsistencias();
-    renderizarTabSeguimiento();
+    renderizarTabPases();
+    renderizarTabJustificantes();
+    renderizarTabIncidencias();
     renderizarTabCalendario();
 }
 
@@ -211,7 +262,9 @@ function renderizarTabBoleta() {
         return `<span class="fw-semibold">${esc(s)}</span>`;
     };
 
-    const filas = (b.materias || []).map(m => `
+    const materias = b.materias || [];
+
+    const filasDesktop = materias.map(m => `
         <tr class="${m.esModuloPadre ? 'table-secondary fw-semibold' : ''}">
             <td class="text-start">
                 <div class="fw-semibold small">${esc(m.nombreAsignatura)}</div>
@@ -225,13 +278,46 @@ function renderizarTabBoleta() {
             <td><span class="badge ${m.tipoAcreditacion === 'NA' || m.tipoAcreditacion === 'NP' ? 'bg-danger' : 'bg-light text-dark border'}">${esc(m.tipoAcreditacion || '—')}</span></td>
         </tr>`).join('');
 
+    const cardsMobile = materias.map(m => `
+        <div class="materia-mobile-card ${m.esModuloPadre ? 'bg-light' : ''}">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <div class="min-w-0">
+                    <div class="fw-bold text-dark small lh-sm">${esc(m.nombreAsignatura)}</div>
+                    ${m.nombreDocente ? `<div class="text-muted mt-1" style="font-size:0.73rem;"><i class="bi bi-person me-1"></i>${esc(m.nombreDocente)}</div>` : ''}
+                </div>
+                <span class="badge flex-shrink-0 ${m.tipoAcreditacion === 'NA' || m.tipoAcreditacion === 'NP' ? 'bg-danger' : 'bg-light text-dark border'}">${esc(m.tipoAcreditacion || '—')}</span>
+            </div>
+            <div class="materia-chip-grid">
+                <div class="materia-chip">
+                    <span class="chip-lbl">1er Parcial</span>
+                    <span class="chip-val">${badgeCalif(m.parcial1)}</span>
+                </div>
+                <div class="materia-chip">
+                    <span class="chip-lbl">2do Parcial</span>
+                    <span class="chip-val">${badgeCalif(m.parcial2)}</span>
+                </div>
+                <div class="materia-chip">
+                    <span class="chip-lbl">3er Parcial</span>
+                    <span class="chip-val">${badgeCalif(m.parcial3)}</span>
+                </div>
+                <div class="materia-chip" style="grid-column: span 2;">
+                    <span class="chip-lbl">Asistencias (1/2/3)</span>
+                    <span class="chip-val small text-muted">${esc(m.asistencia1 || '—')} / ${esc(m.asistencia2 || '—')} / ${esc(m.asistencia3 || '—')}</span>
+                </div>
+                <div class="materia-chip bg-white border-guinda">
+                    <span class="chip-lbl">Final</span>
+                    <span class="chip-val">${badgeCalif(m.calificacionFinal)}</span>
+                </div>
+            </div>
+        </div>`).join('');
+
     cont.innerHTML = `
         <div class="row g-2 align-items-center mb-3">
             <div class="col-12 col-md-5">
-                <select id="selPeriodoPadre" class="form-select form-select-sm">${opts}</select>
+                <select id="selPeriodoPadre" class="form-select form-select-sm fw-semibold">${opts}</select>
             </div>
             <div class="col-12 col-md-7 d-flex flex-wrap justify-content-md-end align-items-center gap-2">
-                <span class="badge bg-light text-dark border py-2 px-3">Promedio: <b>${b.promedioGeneral ?? 'N/D'}</b></span>
+                <span class="badge bg-light text-dark border py-2 px-3">Promedio: <b>${esc(b.promedioGeneral ?? 'N/D')}</b></span>
                 <span class="badge ${b.materiasReprobadas > 0 ? 'bg-danger' : 'bg-success'} py-2 px-3">
                     ${b.materiasReprobadas > 0 ? `${b.materiasReprobadas} materia(s) con alerta` : 'Sin materias reprobadas'}
                 </span>
@@ -243,7 +329,9 @@ function renderizarTabBoleta() {
                 </a>
             </div>
         </div>
-        <div class="table-responsive">
+
+        <!-- Tabla Desktop -->
+        <div class="table-responsive d-none d-md-block">
             <table class="table table-hover align-middle text-center mb-2">
                 <thead class="table-light small">
                     <tr>
@@ -256,9 +344,15 @@ function renderizarTabBoleta() {
                         <th>Estatus</th>
                     </tr>
                 </thead>
-                <tbody>${filas}</tbody>
+                <tbody>${filasDesktop}</tbody>
             </table>
         </div>
+
+        <!-- Tarjetas Smartphone -->
+        <div class="d-md-none d-flex flex-column gap-2 mb-2">
+            ${cardsMobile}
+        </div>
+
         <div class="small text-muted text-end">Corte informativo SISEEMS: ${esc(b.fechaCorte || 'Vigente')}</div>`;
 
     document.getElementById('selPeriodoPadre')?.addEventListener('change', (e) => {
@@ -267,666 +361,397 @@ function renderizarTabBoleta() {
     });
 }
 
+function cambiarSemanaPadre(delta) {
+    offsetSemanaPadre = delta === 0 ? 0 : offsetSemanaPadre + delta;
+    renderizarTabAsistencias();
+}
+window.cambiarSemanaPadre = cambiarSemanaPadre;
+
+function justificanteCubreFecha(j, fechaIso) {
+    if (!j || !fechaIso) return false;
+    const campo = String(j.inasistencia_dia || j.fecha || '').toLowerCase();
+    if (campo.includes(fechaIso)) return true;
+    const partes = fechaIso.split('-');
+    if (partes.length === 3 && campo.includes(`${partes[2]}/${partes[1]}/${partes[0]}`)) return true;
+    if (j.fecha_inicio && j.fecha_fin) {
+        return fechaIso >= String(j.fecha_inicio).slice(0, 10) && fechaIso <= String(j.fecha_fin).slice(0, 10);
+    }
+    return false;
+}
+
 function renderizarTabAsistencias() {
     const cont = document.getElementById('contenidoAsistenciasPadre');
-    const regs = expedienteActual.registrosDiarios || [];
-    if (regs.length === 0) {
-        cont.innerHTML = '<p class="text-muted text-center py-4 mb-0">Sin registros de asistencia al plantel.</p>';
+    if (!cont || !expedienteActual) return;
+
+    const hoy = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const hoyStr = `${hoy.getFullYear()}-${pad(hoy.getMonth() + 1)}-${pad(hoy.getDate())}`;
+
+    const diaSemana = hoy.getDay();
+    const distALunes = (diaSemana === 0 ? -6 : 1 - diaSemana) + (offsetSemanaPadre * 7);
+    const lunes = new Date(hoy);
+    lunes.setDate(hoy.getDate() + distALunes);
+    lunes.setHours(0, 0, 0, 0);
+
+    const nombresDias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
+    const mesesNombres = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+
+    const diasSemana = [];
+    for (let i = 0; i < 5; i++) {
+        const d = new Date(lunes);
+        d.setDate(lunes.getDate() + i);
+        diasSemana.push({
+            diaNombre: nombresDias[i],
+            fechaStr: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+            diaTexto: `${d.getDate()} de ${mesesNombres[d.getMonth()]} de ${d.getFullYear()}`,
+            objDate: d
+        });
+    }
+
+    const primerDia = diasSemana[0];
+    const ultimoDia = diasSemana[4];
+    const rangoTexto = `Semana del ${primerDia.diaNombre} ${primerDia.objDate.getDate()} al ${ultimoDia.diaNombre} ${ultimoDia.diaTexto}`;
+
+    const registros = expedienteActual.registrosDiarios || [];
+    const justificantes = expedienteActual.justificantes || [];
+
+    let asistenciasCnt = 0;
+    let faltasCnt = 0;
+    let omisionesCnt = 0;
+    let justificadosCnt = 0;
+    let htmlDias = '';
+
+    diasSemana.forEach(d => {
+        const fecha = d.fechaStr;
+        const esHoy = (fecha === hoyStr);
+        const esFuturo = (fecha > hoyStr);
+        const reg = registros.find(r => r.fecha === fecha);
+        const justIdx = justificantes.findIndex(j => justificanteCubreFecha(j, fecha));
+        const just = justIdx >= 0 ? justificantes[justIdx] : null;
+
+        let claseTarjeta = '';
+        let badgeHtml = '';
+        let detalleHtml = '';
+
+        if (esFuturo) {
+            claseTarjeta = 'tarjeta-dia-futuro';
+            badgeHtml = `<span class="badge bg-secondary px-2 py-1"><i class="bi bi-clock me-1"></i>POR TRANSCURRIR</span>`;
+            detalleHtml = `<span class="text-muted"><i class="bi bi-info-circle me-1"></i>Jornada escolar aún no transcurrida.</span>`;
+        } else if (reg && reg.hora_entrada && String(reg.hora_entrada).trim() !== '') {
+            const tieneSalida = !!((reg.hora_salida && String(reg.hora_salida).trim() !== '') || reg.estatus_actual === 'FUERA');
+            if (tieneSalida) {
+                asistenciasCnt++;
+                claseTarjeta = 'tarjeta-dia-asistio';
+                badgeHtml = `<span class="badge bg-success px-2 py-1"><i class="bi bi-check-circle-fill me-1"></i>ASISTIÓ</span>`;
+                detalleHtml = `<div class="d-flex flex-wrap gap-3 align-items-center">
+                    <span><i class="bi bi-box-arrow-in-right text-success me-1"></i>Entrada: <b>${esc(reg.hora_entrada)}</b></span>
+                    <span><i class="bi bi-box-arrow-right text-primary me-1"></i>Salida: <b>${esc(reg.hora_salida || 'Registrada')}</b></span>
+                </div>`;
+            } else if (esHoy) {
+                claseTarjeta = 'tarjeta-dia-asistio';
+                badgeHtml = `<span class="badge bg-primary px-2 py-1"><i class="bi bi-geo-alt-fill me-1"></i>EN PLANTEL</span>`;
+                detalleHtml = `<div class="d-flex flex-wrap gap-2 align-items-center">
+                    <span><i class="bi bi-box-arrow-in-right text-success me-1"></i>Entrada: <b>${esc(reg.hora_entrada)}</b></span>
+                    <span class="text-muted"><i class="bi bi-hourglass-split me-1"></i>Salida pendiente de registrar</span>
+                </div>`;
+            } else {
+                omisionesCnt++;
+                claseTarjeta = 'tarjeta-dia-omision';
+                badgeHtml = `<span class="badge bg-warning text-dark px-2 py-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>SIN SALIDA</span>`;
+                detalleHtml = `<div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span><i class="bi bi-box-arrow-in-right text-success me-1"></i>Entrada: <b>${esc(reg.hora_entrada)}</b> · <span class="text-danger">Sin checada de salida</span></span>
+                    <span class="badge bg-danger-subtle text-danger border border-danger">Omisión de Salida</span>
+                </div>`;
+            }
+        } else if (just) {
+            justificadosCnt++;
+            claseTarjeta = 'tarjeta-dia-justificado';
+            badgeHtml = `<span class="badge bg-info text-dark px-2 py-1"><i class="bi bi-file-medical-fill me-1"></i>JUSTIFICADO</span>`;
+            detalleHtml = `<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <span class="text-dark"><i class="bi bi-shield-check text-info me-1"></i>${esc(just.motivo_detalle || just.motivo || 'Motivo oficial')}</span>
+                    <span class="badge bg-light text-dark border ms-1">Folio: ${esc(just.folio_justificante || 'S/F')}</span>
+                </div>
+                <button class="btn btn-sm btn-outline-info text-dark rounded-pill px-3" onclick="verDocumentoJustificantePadre(${justIdx})">
+                    <i class="bi bi-eye-fill me-1"></i>Ver Justificante
+                </button>
+            </div>`;
+        } else if (esHoy) {
+            claseTarjeta = 'tarjeta-dia-falto';
+            badgeHtml = `<span class="badge bg-secondary px-2 py-1"><i class="bi bi-dash-circle me-1"></i>SIN ENTRADA HOY</span>`;
+            detalleHtml = `<span class="text-muted"><i class="bi bi-clock-history me-1"></i>No ha registrado entrada en el plantel el día de hoy.</span>`;
+        } else {
+            faltasCnt++;
+            claseTarjeta = 'tarjeta-dia-falto';
+            badgeHtml = `<span class="badge bg-danger px-2 py-1"><i class="bi bi-x-circle-fill me-1"></i>FALTÓ</span>`;
+            detalleHtml = `<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span class="text-danger"><i class="bi bi-person-x-fill me-1"></i>Inasistencia no justificada en día hábil.</span>
+                <span class="badge bg-light text-danger border border-danger">1 Inasistencia</span>
+            </div>`;
+        }
+
+        htmlDias += `
+            <div class="p-3 shadow-sm tarjeta-dia-semana ${claseTarjeta}">
+                <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2 border-bottom pb-2">
+                    <div>
+                        <span class="fw-bold text-dark me-1">${d.diaNombre}</span>
+                        <span class="text-muted small">${d.diaTexto}</span>
+                        ${esHoy ? '<span class="badge bg-primary-subtle text-primary border border-primary ms-1">Hoy</span>' : ''}
+                    </div>
+                    <div>${badgeHtml}</div>
+                </div>
+                <div class="small">${detalleHtml}</div>
+            </div>`;
+    });
+
+    cont.innerHTML = `
+        <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-3">
+            <div>
+                <h6 class="fw-bold text-guinda mb-0"><i class="bi bi-calendar2-week me-1"></i>Asistencia Semanal (Lunes a Viernes)</h6>
+                <small class="text-muted" id="rangoSemanaTextoPadre">${esc(rangoTexto)}</small>
+            </div>
+            <div class="btn-group btn-group-sm" role="group">
+                <button type="button" class="btn btn-outline-secondary" onclick="cambiarSemanaPadre(-1)">
+                    <i class="bi bi-chevron-left"></i> Anterior
+                </button>
+                <button type="button" class="btn btn-outline-primary fw-semibold" onclick="cambiarSemanaPadre(0)">Hoy</button>
+                <button type="button" class="btn btn-outline-secondary" onclick="cambiarSemanaPadre(1)">
+                    Siguiente <i class="bi bi-chevron-right"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="row g-2 mb-3 text-center">
+            <div class="col-6 col-md-3">
+                <div class="p-2 rounded bg-success-subtle border border-success-subtle">
+                    <div class="fw-bold text-success fs-5 lh-1">${asistenciasCnt}</div>
+                    <small class="text-success fw-semibold" style="font-size:0.75rem;">Asistencias</small>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="p-2 rounded bg-danger-subtle border border-danger-subtle">
+                    <div class="fw-bold text-danger fs-5 lh-1">${faltasCnt}</div>
+                    <small class="text-danger fw-semibold" style="font-size:0.75rem;">Faltas</small>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="p-2 rounded bg-warning-subtle border border-warning-subtle">
+                    <div class="fw-bold text-warning-emphasis fs-5 lh-1">${omisionesCnt}</div>
+                    <small class="text-warning-emphasis fw-semibold" style="font-size:0.75rem;">Omisiones Salida</small>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="p-2 rounded bg-info-subtle border border-info-subtle">
+                    <div class="fw-bold text-info-emphasis fs-5 lh-1">${justificadosCnt}</div>
+                    <small class="text-info-emphasis fw-semibold" style="font-size:0.75rem;">Justificados</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex flex-column gap-2">
+            ${htmlDias}
+        </div>`;
+}
+
+function renderizarTabPases() {
+    const cont = document.getElementById('contenidoPasesPadre');
+    if (!cont || !expedienteActual) return;
+    const pases = expedienteActual.pasesSalida || [];
+
+    if (pases.length === 0) {
+        cont.innerHTML = `<div class="text-center py-4 text-muted">
+            <i class="bi bi-door-open fs-1 d-block mb-2"></i>
+            Sin pases de salida registrados para este alumno.
+        </div>`;
         return;
     }
-    const filas = regs.map(r => `
-        <tr>
-            <td class="fw-semibold">${esc(r.fecha)}</td>
-            <td>${esc(r.hora_entrada || '—')}</td>
-            <td>${esc(r.hora_salida || '—')}</td>
-            <td><span class="badge bg-light text-dark border">${esc(r.estatus_actual || 'REGISTRADO')}</span></td>
-        </tr>`).join('');
+
     cont.innerHTML = `
-        <h6 class="fw-bold text-guinda mb-3">Últimos registros de entrada y salida</h6>
-        <div class="table-responsive">
-            <table class="table table-sm table-hover align-middle text-center mb-0">
-                <thead class="table-light small"><tr><th>Fecha</th><th>Entrada</th><th>Salida</th><th>Estatus</th></tr></thead>
-                <tbody>${filas}</tbody>
-            </table>
+        <h6 class="fw-bold text-primary mb-3"><i class="bi bi-door-open me-1"></i>Historial de Pases de Salida (${pases.length})</h6>
+        <div class="d-flex flex-column gap-2">
+            ${pases.map((p, idx) => `
+                <div class="border rounded-3 p-3 bg-light-subtle d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+                    <div class="min-w-0">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-bold">Folio: ${esc(p.folio_pase || 'S/F')}</span>
+                            <span class="small fw-semibold text-dark">${esc(p.fecha || 'S/F')}</span>
+                            ${p.hora_salida || p.hora ? `<span class="small text-muted"><i class="bi bi-clock me-1"></i>${esc(p.hora_salida || p.hora)}</span>` : ''}
+                        </div>
+                        <div class="small text-muted text-break">${esc(p.motivo || 'Sin motivo especificado')}</div>
+                    </div>
+                    <button class="btn btn-sm btn-outline-primary rounded-pill px-3 flex-shrink-0 btn-mobile-full" onclick="verDocumentoPasePadre(${idx})">
+                        <i class="bi bi-eye-fill me-1"></i>Ver / PDF
+                    </button>
+                </div>`).join('')}
         </div>`;
 }
 
-function renderizarTabSeguimiento() {
-    const cont = document.getElementById('contenidoSeguimientoPadre');
-    const pases = expedienteActual.pases || [];
-    const just = expedienteActual.justificantes || [];
-    const inc = expedienteActual.incidencias || [];
+function renderizarTabJustificantes() {
+    const cont = document.getElementById('contenidoJustificantesPadre');
+    if (!cont || !expedienteActual) return;
+    const justs = expedienteActual.justificantes || [];
 
-    const renderList = (items, emptyMsg, fmt) => {
-        if (!items.length) return `<p class="text-muted small mb-0">${emptyMsg}</p>`;
-        return `<ul class="list-group list-group-flush">${items.map((item, idx) => `<li class="list-group-item px-0 small">${fmt(item, idx)}</li>`).join('')}</ul>`;
-    };
+    if (justs.length === 0) {
+        cont.innerHTML = `<div class="text-center py-4 text-muted">
+            <i class="bi bi-file-earmark-check fs-1 d-block mb-2"></i>
+            Sin justificantes registrados para este alumno.
+        </div>`;
+        return;
+    }
 
     cont.innerHTML = `
-        <div class="row g-3">
-            <div class="col-12 col-lg-4">
-                <h6 class="fw-bold text-primary"><i class="bi bi-box-arrow-right me-1"></i>Pases de Salida (${pases.length})</h6>
-                ${renderList(pases, 'Sin pases de salida.', (p, idx) => `
-                    <div class="d-flex justify-content-between align-items-start gap-2">
-                        <div>
-                            <b>${esc(p.fecha || '')}</b> · Folio ${esc(p.folio_pase || 'S/F')}<br>
-                            <span class="text-muted">${esc(p.motivo || 'Salida')}</span>
+        <h6 class="fw-bold text-warning-emphasis mb-3"><i class="bi bi-file-earmark-medical me-1"></i>Historial de Justificantes (${justs.length})</h6>
+        <div class="d-flex flex-column gap-2">
+            ${justs.map((j, idx) => `
+                <div class="border rounded-3 p-3 bg-light-subtle d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+                    <div class="min-w-0">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <span class="badge bg-warning-subtle text-dark border border-warning-subtle fw-bold">Folio: ${esc(j.folio_justificante || 'S/F')}</span>
+                            <span class="small fw-semibold text-dark">${esc(j.inasistencia_dia || j.fecha_inicio || 'S/F')}</span>
                         </div>
-                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill flex-shrink-0" onclick="verDocumentoPasePadre(${idx})">
-                            <i class="bi bi-file-earmark-pdf me-1"></i>Ver / PDF
-                        </button>
-                    </div>`)}
-            </div>
-            <div class="col-12 col-lg-4">
-                <h6 class="fw-bold text-warning"><i class="bi bi-file-medical me-1"></i>Justificantes (${just.length})</h6>
-                ${renderList(just, 'Sin justificantes.', (j, idx) => `
-                    <div class="d-flex justify-content-between align-items-start gap-2">
-                        <div>
-                            <b>Folio ${esc(j.folio_justificante || 'S/F')}</b> · ${esc(j.fecha_expedicion || j.fecha_emision || j.fecha_inicio || '')}<br>
-                            <span class="text-muted">${esc(j.motivo_detalle || j.motivo || 'Justificante')}</span>
-                        </div>
-                        <button type="button" class="btn btn-sm btn-outline-warning text-dark rounded-pill flex-shrink-0" onclick="verDocumentoJustificantePadre(${idx})">
-                            <i class="bi bi-file-earmark-pdf me-1"></i>Ver / PDF
-                        </button>
-                    </div>`)}
-            </div>
-            <div class="col-12 col-lg-4">
-                <h6 class="fw-bold text-danger"><i class="bi bi-exclamation-triangle me-1"></i>Incidencias (${inc.length})</h6>
-                ${renderList(inc, 'Sin incidencias registradas.', (i, idx) => {
-                    const faltas = Array.isArray(i.faltas_checklist) ? i.faltas_checklist.join(', ') : (i.faltas_checklist || '');
-                    return `
-                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div class="small text-muted text-break">${esc(j.motivo_detalle || j.motivo || 'Sin motivo detallado')}</div>
+                    </div>
+                    <button class="btn btn-sm btn-outline-warning text-dark rounded-pill px-3 flex-shrink-0 btn-mobile-full" onclick="verDocumentoJustificantePadre(${idx})">
+                        <i class="bi bi-eye-fill me-1"></i>Ver / PDF
+                    </button>
+                </div>`).join('')}
+        </div>`;
+}
+
+function renderizarTabIncidencias() {
+    const cont = document.getElementById('contenidoIncidenciasPadre');
+    if (!cont || !expedienteActual) return;
+    const incs = expedienteActual.incidencias || [];
+
+    if (incs.length === 0) {
+        cont.innerHTML = `<div class="text-center py-4 text-muted">
+            <i class="bi bi-shield-check text-success fs-1 d-block mb-2"></i>
+            Sin reportes disciplinarios registrados.
+        </div>`;
+        return;
+    }
+
+    cont.innerHTML = `
+        <h6 class="fw-bold text-danger mb-3"><i class="bi bi-exclamation-triangle me-1"></i>Historial de Incidencias (${incs.length})</h6>
+        <div class="d-flex flex-column gap-2">
+            ${incs.map((i, idx) => {
+                const faltasTxt = Array.isArray(i.faltas_checklist) ? i.faltas_checklist.join(', ') : (i.motivo || 'Sin detalle');
+                return `
+                    <div class="border rounded-3 p-3 bg-light-subtle d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
                         <div class="min-w-0">
-                            <b>Folio ${esc(i.folio_incidencia || 'S/F')}</b><br>
-                            <span class="text-muted">${esc(faltas || i.descripcion_detallada || i.descripcion_hechos || 'Reporte')}</span>
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle fw-bold">Folio: ${esc(i.folio_incidencia || 'S/F')}</span>
+                                <span class="small fw-semibold text-dark">${esc(i.fecha || i.fecha_registro || 'S/F')}</span>
+                            </div>
+                            <div class="small text-muted text-break">${esc(faltasTxt)}</div>
                         </div>
-                        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill flex-shrink-0" onclick="verDocumentoIncidenciaPadre(${idx})">
-                            <i class="bi bi-file-earmark-pdf me-1"></i>Ver / PDF
+                        <button class="btn btn-sm btn-outline-danger rounded-pill px-3 flex-shrink-0 btn-mobile-full" onclick="verDocumentoIncidenciaPadre(${idx})">
+                            <i class="bi bi-eye-fill me-1"></i>Ver / PDF
                         </button>
                     </div>`;
-                })}
-            </div>
+            }).join('')}
         </div>`;
 }
 
-function formatearFechaPasePadre(fechaStr) {
-    if (!fechaStr) {
-        const d = new Date();
-        return `${String(d.getDate()).padStart(2, '0')} de ${MESES_ES[d.getMonth()]} del ${d.getFullYear()}`;
-    }
-    const p = String(fechaStr).split('T')[0].split('-');
-    if (p.length === 3) {
-        const m = parseInt(p[1], 10) - 1;
-        if (m >= 0 && m < 12) {
-            return `${p[2].padStart(2, '0')} de ${MESES_ES[m]} del ${p[0]}`;
-        }
-    }
-    return String(fechaStr);
-}
-
-function formatearFechaFaltaJustPadre(fechaStr) {
-    if (!fechaStr) return '';
-    const p = String(fechaStr).split('T')[0].split('-');
-    if (p.length === 3) {
-        const dia = parseInt(p[2], 10);
-        const mes = parseInt(p[1], 10) - 1;
-        if (!isNaN(dia) && mes >= 0 && mes < 12) {
-            return `${dia} DE ${MESES_ES[mes]}`;
-        }
-    }
-    return String(fechaStr).toUpperCase();
-}
-
-function formatearRangoFechasJustPadre(fIniRaw, fFinRaw) {
-    const fIni = (fIniRaw || fFinRaw || '').split('T')[0];
-    const fFin = (fFinRaw || fIniRaw || '').split('T')[0];
-    if (!fIni && !fFin) return { prefijo: 'el día', texto: '' };
-    if (fIni === fFin) {
-        return { prefijo: 'el día', texto: formatearFechaFaltaJustPadre(fIni) };
-    }
-    const pIni = fIni.split('-');
-    const pFin = fFin.split('-');
-    if (pIni.length < 3 || pFin.length < 3) {
-        return { prefijo: 'los días', texto: `${fIni} AL ${fFin}`.toUpperCase() };
-    }
-    const diaIni = parseInt(pIni[2], 10);
-    const mesIni = parseInt(pIni[1], 10) - 1;
-    const diaFin = parseInt(pFin[2], 10);
-    const mesFin = parseInt(pFin[1], 10) - 1;
-    if (mesIni === mesFin && pIni[0] === pFin[0]) {
-        return { prefijo: 'los días', texto: `${diaIni} AL ${diaFin} DE ${MESES_ES[mesIni]}` };
-    }
-    if (pIni[0] === pFin[0]) {
-        return { prefijo: 'los días', texto: `${diaIni} DE ${MESES_ES[mesIni]} AL ${diaFin} DE ${MESES_ES[mesFin]}` };
-    }
-    return { prefijo: 'los días', texto: `${diaIni} DE ${MESES_ES[mesIni]} DE ${pIni[0]} AL ${diaFin} DE ${MESES_ES[mesFin]} DE ${pFin[0]}` };
-}
-
-function formatearFechaEmisionJustPadre(fechaRaw) {
-    const opciones = { day: 'numeric', month: 'long', year: 'numeric' };
-    if (!fechaRaw) return new Date().toLocaleDateString('es-MX', opciones);
-    const f = String(fechaRaw).includes('T') ? new Date(fechaRaw) : new Date(String(fechaRaw) + 'T12:00:00');
-    if (isNaN(f.getTime())) return String(fechaRaw);
-    return f.toLocaleDateString('es-MX', opciones);
-}
+// ============================================================================
+// VISOR OFICIAL COMPARTIDO EN MODAL (Pases, Justificante media hoja, Incidencias)
+// ============================================================================
 
 function verDocumentoPasePadre(idx) {
-    const p = (expedienteActual?.pases || [])[idx];
-    if (!p) return;
+    const p = (expedienteActual?.pasesSalida || [])[idx];
+    if (!p || !window.FormatosOficiales) return;
+
     const al = expedienteActual.alumno || {};
-    const cfg = expedienteActual.plantelConfig || {};
+    const cfg = expedienteActual.configPlantel || {};
     const folio = p.folio_pase || '0001';
-    const nomPlantel = cfg.nombre_oficial_plantel || cfg.nombre_plantel || 'Centro de Bachillerato Tecnológico Industrial y de Servicios';
-    const orientacionResp = (cfg.responsable_orientacion || 'Sello y Firma').toUpperCase();
-    const fechaTxt = formatearFechaPasePadre(p.fecha);
+    const html = window.FormatosOficiales.construirHtmlPase(p, al, cfg);
 
-    const html = `
-        <div class="hoja-pase mx-auto">
-            <div class="cabecera">
-                <div class="logo-izq">
-                    <img src="/img/logoMujerGob.png" alt="Gobierno" onerror="this.src='/img/logo_sep_educacion.png'">
-                </div>
-                <div class="texto-inst">
-                    Dirección General de Educación Tecnológica y de Servicios<br>
-                    <span class="nombre-oficial-plantel fw-bold">${esc(nomPlantel)}</span><br>
-                    Departamento de Servicios Escolares<br>
-                    Oficina de Orientación Educativa<br>
-                    <div class="titulo-doc">PASE DE SALIDA INDIVIDUAL.</div>
-                </div>
-                <div class="logo-der">
-                    <img src="/img/logoSep.png" alt="SEP" onerror="this.src='/img/logo_sep_educacion.png'">
-                    <div class="folio-caja">
-                        <div class="folio-label">FOLIO</div>
-                        <div class="folio-numero">${esc(folio)}</div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="fila-dest-fecha">
-                <div class="destinatario">
-                    CC: PREFECTOS Y PERSONAL DE VIGILANCIA.<br>
-                    P R E S E N T E S
-                </div>
-                <div class="bloque-fecha">
-                    <span>Fecha:</span>
-                    <span class="linea-dato" style="text-align: center;">${esc(fechaTxt)}</span>
-                </div>
-            </div>
-
-            <div class="cuerpo">
-                <div class="linea-cuerpo">
-                    <span>Por medio del presente se les solicita permitan la salida del alumno (a):</span>
-                    <span class="dato dato-xl text-center fw-bold">${esc((al.nombreCompleto || '').toUpperCase())}</span>
-                </div>
-                <div class="linea-cuerpo">
-                    <span>del</span>
-                    <span class="dato dato-sm text-center fw-bold">${esc(al.grado || p.grado || '')}</span>
-                    <span>SEMESTRE, GRUPO: “</span>
-                    <span class="dato dato-sm text-center fw-bold">${esc(al.grupo || p.grupo || '')}</span>
-                    <span>” ESPECIALIDAD</span>
-                    <span class="dato dato-lg text-center fw-bold">${esc((al.especialidad || p.especialidad || '').toUpperCase())}</span>
-                    <span style="margin-left:6px;">Hora de Salida:</span>
-                    <span class="dato dato-med text-center fw-bold">${esc(p.hora_salida || p.hora || '--:--')}</span>
-                </div>
-                <div class="linea-motivo">
-                    <span>horas por motivo de</span>
-                    <span class="dato-mot text-center fw-bold">${esc((p.motivo || 'ASUNTOS PERSONALES / MÉDICOS').toUpperCase())}</span>
-                </div>
-            </div>
-
-            <div class="observacion">
-                OBSERVACIONES: EL PRESENTE PASE DE SALIDA NO JUSTIFICA LAS INASISTENCIAS DE LOS MÓDULOS EN QUE SE AUSENTA.
-            </div>
-
-            <div class="fila-firmas">
-                <div class="bloque-firma">
-                    <div class="espacio-firma"></div>
-                    <div class="linea-firma"></div>
-                    <div class="etiqueta-firma">Autoriza Salida de Alumno</div>
-                    <div class="subetiqueta-firma">(Firma de Autorización)</div>
-                </div>
-                <div class="bloque-firma">
-                    <div class="espacio-firma"></div>
-                    <div class="linea-firma"></div>
-                    <div class="etiqueta-firma">Orientación Educativa</div>
-                    <div class="subetiqueta-firma text-uppercase fw-bold">${esc(orientacionResp)}</div>
-                </div>
-            </div>
-        </div>`;
-    abrirModalDocumentoPadre(`Pase de Salida Individual - Folio ${folio}`, html, `Pase_Salida_${folio}`, 'pase');
+    window.FormatosOficiales.mostrarEnModal({
+        modalId: 'modalDocumentoPadre',
+        tituloId: 'tituloModalDocumentoPadre',
+        cuerpoId: 'cuerpoModalDocumentoPadre',
+        titulo: `Pase de Salida Individual - Folio ${folio}`,
+        html,
+        nombreArchivo: `Pase_Salida_${folio}`,
+        docType: 'pase'
+    });
 }
+window.verDocumentoPasePadre = verDocumentoPasePadre;
 
 function verDocumentoJustificantePadre(idx) {
     const j = (expedienteActual?.justificantes || [])[idx];
-    if (!j) return;
+    if (!j || !window.FormatosOficiales) return;
+
     const al = expedienteActual.alumno || {};
-    const cfg = expedienteActual.plantelConfig || {};
+    const cfg = expedienteActual.configPlantel || {};
     const folio = j.folio_justificante || '0001';
-    const nomPlantel = (cfg.nombre_plantel || 'CBTIS 134').toUpperCase();
-    const cct = (cfg.cct_escuela || cfg.cct_plantel || '12DCT0001L').toUpperCase();
-    const ciudad = cfg.ciudad_plantel || 'Chilpancingo de los Bravo, Guerrero';
-    const respOrientacion = (cfg.responsable_orientacion || 'ORIENTACIÓN EDUCATIVA').toUpperCase();
-    let slogan = (cfg.slogan_plantel || '"PORQUE EL PRESTIGIO SE GANA CON ESFUERZO, SOMOS CBTIS 134"').trim();
-    if (!slogan.startsWith('"') && !slogan.startsWith('“')) slogan = `"${slogan}"`;
-    slogan = slogan.toUpperCase();
-    const direccion = cfg.direccion_plantel || 'Carretera Nacional México-Acapulco, km. 275.5, Col. Salubridad, Chilpancingo, Gro.';
-    const telefono = cfg.telefono_escuela || '7474723464';
+    // Para el portal de padres: 1 solo tanto (media hoja carta)
+    const html = window.FormatosOficiales.construirHtmlJustificante(j, al, cfg, { dobleCopia: false });
 
-    const fechaEmiTxt = formatearFechaEmisionJustPadre(j.fecha_expedicion || j.fecha_emision || j.fecha);
-
-    let prefijoFecha = j.prefijo_fecha || 'el día';
-    let textoFechaFalta = (j.inasistencia_texto || '').toUpperCase();
-    if (!textoFechaFalta) {
-        if (j.tipo_inasistencia === 'RANGO' || (j.fecha_inicio && j.fecha_fin && j.fecha_inicio !== j.fecha_fin) || (j.inasistencia_dia && j.inasistencia_dia.includes(' al '))) {
-            let fIni = j.fecha_inicio;
-            let fFin = j.fecha_fin;
-            if (!fIni && j.inasistencia_dia && j.inasistencia_dia.includes(' al ')) {
-                const partes = j.inasistencia_dia.split(' al ');
-                fIni = partes[0].trim();
-                fFin = partes[1].trim();
-            }
-            const resRango = formatearRangoFechasJustPadre(fIni, fFin);
-            prefijoFecha = resRango.prefijo;
-            textoFechaFalta = resRango.texto;
-        } else {
-            prefijoFecha = 'el día';
-            textoFechaFalta = formatearFechaFaltaJustPadre(j.inasistencia_dia || j.fecha_inicio || '');
-        }
-    }
-
-    const htmlTanto = `
-        <div class="diseno-justificante-estilo bg-white" style="margin:0;box-shadow:none;">
-            <div>
-                <div class="d-flex align-items-center justify-content-between" style="gap: 8px;">
-                    <div class="d-flex align-items-center" style="gap: 10px; flex-shrink: 0;">
-                        <img src="/img/logo_sep_educacion.png" alt="Educación SEP" style="height: 13.5mm; width: auto; object-fit: contain;">
-                        <img src="/img/logo_dgeti_oficial.png" alt="DGETI" style="height: 14mm; width: auto; object-fit: contain;">
-                    </div>
-                    <div class="text-end flex-grow-1 px-1" style="line-height: 1.18;">
-                        <div style="font-size: 10.5pt; font-weight: 700; color: #1f1f1f;">SEMS</div>
-                        <div style="font-size: 8.5pt; font-weight: 700; color: #111; text-transform: uppercase;">${esc(nomPlantel)}</div>
-                        <div style="font-size: 7.8pt; font-weight: 700; color: #111; margin-top: 1px;">${esc(cct)}</div>
-                    </div>
-                    <div style="flex-shrink: 0;">
-                        <img src="/img/logo_joven_patria.png" alt="Emblema Nacional" style="height: 21mm; width: auto; object-fit: contain;">
-                    </div>
-                </div>
-
-                <div class="text-end fw-bold" style="margin-top: 1mm; padding-right: 20mm; font-size: 10.5pt;">
-                    <span>FOLIO: ${esc(folio)}</span>
-                </div>
-
-                <div class="text-center fw-bold" style="margin-top: 1mm; font-size: 10.5pt;">
-                    <span>${esc(ciudad)}</span>; a <span>${esc(fechaEmiTxt)}</span>
-                </div>
-
-                <div class="fw-bold" style="margin-top: 2mm; font-size: 10.5pt; line-height: 1.2;">
-                    CC. CATEDRÁTICOS DE ESTA INSTITUCIÓN<br>
-                    PRESENTE.
-                </div>
-            </div>
-
-            <div style="margin-top: 1.5mm;">
-                <div class="fw-bold" style="font-size: 10.5pt; text-align: justify; line-height: 1.55;">
-                    De la manera más atenta se les pide JUSTIFICAR la inasistencia del alumno:
-                    <span class="text-uppercase border-bottom-dark" style="min-width: 65mm;">${esc((al.nombreCompleto || '').toUpperCase())}</span>
-                    <span style="white-space: nowrap;">del <span class="border-bottom-dark" style="min-width: 8mm;">${esc(al.grado || j.grado || '')}</span>° semestre</span>,
-                    <span style="white-space: nowrap;">grupo: "<span class="border-bottom-dark" style="min-width: 8mm;">${esc(al.grupo || j.grupo || '')}</span>"</span> de la
-                    especialidad de <span class="text-uppercase border-bottom-dark" style="min-width: 48mm;">${esc((al.especialidad || j.especialidad || '').toUpperCase())}</span>
-                    <span>${esc(prefijoFecha)}</span> <span class="text-uppercase border-bottom-dark" style="min-width: 35mm;">${esc(textoFechaFalta || '\u00A0')}</span> del año en curso,
-                    por motivos <span class="text-uppercase border-bottom-dark" style="min-width: 55mm;">${esc((j.motivo_detalle || j.motivo || 'MOTIVO JUSTIFICADO').toUpperCase())}</span>.
-                </div>
-
-                <div class="fw-bold" style="margin-top: 2mm; font-size: 10pt; color: #2b2b2b;">
-                    Sin más por el momento, les envío un cordial saludo.
-                </div>
-            </div>
-
-            <div class="text-center" style="margin-top: 1mm;">
-                <div class="fw-bold" style="font-size: 10pt; color: #2b2b2b; margin-bottom: 7mm;">Atentamente</div>
-                <div style="border-top: 1.5px solid #000; display: inline-block; min-width: 72mm; padding-top: 1mm; line-height: 1.15;">
-                    <div class="fw-bold text-uppercase" style="font-size: 10pt; color: #000;">${esc(respOrientacion)}</div>
-                    <div class="fw-bold" style="font-size: 9.5pt; color: #2b2b2b;">Orientación Educativa</div>
-                </div>
-            </div>
-
-            <div class="text-center" style="margin-top: 1mm; line-height: 1.15;">
-                <div class="just-barra-institucional"></div>
-                <div class="fw-bold" style="font-size: 8.2pt; color: #2b2b2b;">${esc(slogan)}</div>
-                <div style="font-size: 7.2pt; font-weight: 600; color: #444;">${esc(direccion)}</div>
-                <div style="font-size: 7.2pt; font-weight: 600; color: #444;">Tel. ${esc(telefono)}</div>
-            </div>
-        </div>`;
-
-    abrirModalDocumentoPadre(`Justificante de Inasistencias - Folio ${folio}`, htmlTanto, `Justificante_${folio}`, 'justificante');
+    window.FormatosOficiales.mostrarEnModal({
+        modalId: 'modalDocumentoPadre',
+        tituloId: 'tituloModalDocumentoPadre',
+        cuerpoId: 'cuerpoModalDocumentoPadre',
+        titulo: `Justificante de Inasistencias - Folio ${folio}`,
+        html,
+        nombreArchivo: `Justificante_${folio}`,
+        docType: 'justificante-simple'
+    });
 }
+window.verDocumentoJustificantePadre = verDocumentoJustificantePadre;
 
 function verDocumentoIncidenciaPadre(idx) {
     const inc = (expedienteActual?.incidencias || [])[idx];
-    if (!inc) return;
+    if (!inc || !window.FormatosOficiales) return;
+
     const al = expedienteActual.alumno || {};
-    const cfg = expedienteActual.plantelConfig || {};
+    const cfg = expedienteActual.configPlantel || {};
     const folio = inc.folio_incidencia || 'INC-0001';
-    const nomPlantel = (cfg.nombre_plantel || cfg.nombre_oficial_plantel || 'CBTIS 134').toUpperCase();
-    const cct = (cfg.cct_plantel || cfg.cct_escuela || '12DCT0001L').toUpperCase();
-    const ciudad = (cfg.ciudad_plantel || 'CHILPANCINGO DE LOS BRAVO, GUERRERO').toUpperCase();
-    const respOrientacion = (cfg.responsable_orientacion || '').toUpperCase();
-    const slogan = cfg.slogan_plantel || '"PORQUE EL PRESTIGIO SE GANA CON ESFUERZO, SOMOS CBTIS 134"';
-    const direccion = cfg.direccion_plantel || 'Carretera Nacional México-Acapulco, km. 275.5, Col. Salubridad, Chilpancingo, Gro.';
-    const telefono = cfg.telefono_escuela || '7474723464';
+    const html = window.FormatosOficiales.construirHtmlIncidencia(inc, al, cfg);
 
-    const fechaRaw = inc.fecha || inc.fecha_registro;
-    const fechaObj = fechaRaw
-        ? (String(fechaRaw).includes('T') ? new Date(fechaRaw) : new Date(String(fechaRaw) + 'T12:00:00'))
-        : new Date();
-    const fechaValida = !isNaN(fechaObj.getTime()) ? fechaObj : new Date();
-    const diaTxt = String(fechaValida.getDate()).padStart(2, '0');
-    const mesTxt = MESES_ES[fechaValida.getMonth()];
-    const anioTxt = String(fechaValida.getFullYear());
-
-    const tutorNombre = (al.nombreTutor || inc.tutor || inc.nombretutor || inc.nombre_tutor || padrePerfil?.nombre || 'PADRE DE FAMILIA O TUTOR').toUpperCase();
-
-    const faltasRaw = Array.isArray(inc.faltas_checklist) ? inc.faltas_checklist : (inc.faltas_checklist ? [inc.faltas_checklist] : []);
-    const faltasNorm = faltasRaw.map(f => normalizarSinAcentos(f));
-    const puntosNorm = PUNTOS_OFICIALES_INCIDENCIA.map(p => normalizarSinAcentos(p));
-    const faltasNoCatalogadas = faltasRaw.filter((_, i) => !puntosNorm.includes(faltasNorm[i]));
-    const textoOtro = ((inc.descripcion_detallada || inc.descripcion_hechos || inc.motivo || inc.observaciones || '').trim() || faltasNoCatalogadas.join(', ')).toUpperCase();
-
-    const filasPuntosHtml = PUNTOS_OFICIALES_INCIDENCIA.map((falta, pIdx) => {
-        const esOtro = (pIdx === PUNTOS_OFICIALES_INCIDENCIA.length - 1);
-        const marcado = faltasNorm.includes(puntosNorm[pIdx]) || (esOtro && Boolean(textoOtro));
-        if (esOtro) {
-            return `
-                <div class="fila-falta-item py-1">
-                    <div style="flex-grow: 1; max-width: 88%;">
-                        <span class="fw-bold text-muted me-1">&gt;</span>
-                        <span class="fw-bold text-uppercase">OTRO (ESPECIFIQUE):</span>
-                        <span class="border-bottom-dark fw-bold text-uppercase" style="min-width: 200px; display: inline-block; padding-left: 6px;">${textoOtro ? esc(textoOtro) : '&nbsp;'}</span>
-                    </div>
-                    <div class="ovalo-falta ${marcado ? 'marcado' : ''}">X</div>
-                </div>`;
-        }
-        return `
-            <div class="fila-falta-item">
-                <div style="max-width: 88%;">
-                    <span class="fw-bold text-muted me-1">&gt;</span>
-                    <span>${esc(falta)}</span>
-                </div>
-                <div class="ovalo-falta ${marcado ? 'marcado' : ''}">X</div>
-            </div>`;
-    }).join('');
-
-    const html = `
-        <div class="formato-incidencia-oficial bg-white">
-            <div>
-                <div class="d-flex align-items-center justify-content-between mb-2" style="gap: 10px;">
-                    <div class="d-flex align-items-center" style="gap: 8px; flex-shrink: 0;">
-                        <img src="/img/logo_sep_educacion.png" alt="Secretaría de Educación Pública" style="height: 14mm; width: auto; object-fit: contain;">
-                        <div style="height: 12mm; border-left: 1.5px solid #a0a0a0; margin: 0 4px;"></div>
-                        <img src="/img/logo_dgeti_oficial.png" alt="DGETI" style="height: 13.5mm; width: auto; object-fit: contain;">
-                    </div>
-                    <div class="text-end" style="line-height: 1.18; flex-grow: 1; padding: 0 8px;">
-                        <div style="font-size: 10pt; font-weight: 700; color: #1f1f1f;">SEMS</div>
-                        <div class="fw-bold text-uppercase" style="font-size: 8.8pt; color: #7b1b37;">${esc(nomPlantel)}</div>
-                        <div class="fw-bold" style="font-size: 7.8pt; color: #444; margin-top: 1px;">${esc(cct)}</div>
-                    </div>
-                    <div style="flex-shrink: 0;">
-                        <img src="/img/logo_joven_patria.png" alt="Joven Patria con Bandera" style="height: 15mm; width: auto; object-fit: contain;">
-                    </div>
-                </div>
-
-                <div class="d-flex justify-content-between align-items-center mt-2 mb-2 pb-1 border-bottom" style="border-color: #7b1b37 !important;">
-                    <div>
-                        <span class="badge bg-guinda px-3 py-1 fs-6">FOLIO: ${esc(folio)}</span>
-                    </div>
-                    <div class="fw-bold text-uppercase text-end" style="font-size: 11pt; letter-spacing: 0.5px; color: #000;">
-                        Asunto: <span style="text-decoration: underline;">REPORTE DE INCIDENCIA</span>
-                    </div>
-                </div>
-
-                <div class="text-end fw-bold mb-2" style="font-size: 9.2pt; color: #222;">
-                    <span>${esc(ciudad)}</span>;
-                    A <span class="border-bottom-dark" style="min-width: 25px;">${esc(diaTxt)}</span>
-                    DE <span class="border-bottom-dark" style="min-width: 80px;">${esc(mesTxt)}</span>
-                    DEL <span class="border-bottom-dark" style="min-width: 45px;">${esc(anioTxt)}</span>.
-                </div>
-
-                <div class="mb-2 p-2 rounded" style="background-color: #fafafa; border: 1px solid #e2e8f0; font-size: 9pt; line-height: 1.6;">
-                    <div>
-                        <span class="fw-bold">NOMBRE DEL ALUMNO (A):</span>
-                        <span class="border-bottom-dark fw-bold text-uppercase" style="width: 72%; text-align: left; padding-left: 8px;">${esc((al.nombreCompleto || '').toUpperCase())}</span>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center mt-1">
-                        <div>
-                            <span class="fw-bold">SEMESTRE:</span>
-                            <span class="border-bottom-dark fw-bold" style="min-width: 30px;">${esc(al.grado || inc.grado || '')}</span>
-                        </div>
-                        <div>
-                            <span class="fw-bold">GRUPO:</span>
-                            <span class="border-bottom-dark fw-bold" style="min-width: 30px;">${esc(al.grupo || inc.grupo || '')}</span>
-                        </div>
-                        <div style="flex-grow: 1; margin-left: 15px;">
-                            <span class="fw-bold">ESPECIALIDAD:</span>
-                            <span class="border-bottom-dark fw-bold text-uppercase" style="min-width: 140px; text-align: left; padding-left: 6px;">${esc((al.especialidad || inc.especialidad || '').toUpperCase())}</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="mb-2">
-                    <div class="fw-bold text-uppercase mb-1" style="font-size: 8.8pt; letter-spacing: 0.5px; color: #111;">
-                        FALTA EN LAS QUE INCURRE:
-                    </div>
-                    <div>${filasPuntosHtml}</div>
-                </div>
-            </div>
-
-            <div>
-                <div class="d-flex justify-content-around text-center mt-2 mb-1" style="page-break-inside: avoid;">
-                    <div style="width: 44%;">
-                        <div style="height: 38px;"></div>
-                        <div style="border-top: 1.5px solid #000; width: 100%; margin-bottom: 4px;"></div>
-                        <div class="fw-bold text-uppercase" style="font-size: 7.8pt; color: #000;">
-                            Nombre y Firma de Orientación Educativa
-                        </div>
-                        <div class="fw-bold text-uppercase" style="font-size: 7.5pt; color: #555;">${esc(respOrientacion)}</div>
-                    </div>
-                    <div style="width: 44%;">
-                        <div style="height: 38px;"></div>
-                        <div style="border-top: 1.5px solid #000; width: 100%; margin-bottom: 4px;"></div>
-                        <div class="fw-bold text-uppercase" style="font-size: 7.8pt; color: #000;">
-                            Nombre y Firma de Enterado del Padre de Familia o Tutor
-                        </div>
-                        <div class="fw-bold text-uppercase" style="font-size: 7.5pt; color: #555; min-height: 12px;">${esc(tutorNombre)}</div>
-                    </div>
-                </div>
-
-                <div class="p-1 px-2 my-1 rounded text-center fw-bold" style="background: #f8f9fa; border: 1px solid #dee2e6; font-size: 7pt; line-height: 1.25; color: #222;">
-                    AL RECIBIR ESTE REPORTE, DISPONE DE 24 HORAS PARA ENTREGARLO A LA OFICINA DE ORIENTACIÓN EDUCATIVA EL PADRE DE FAMILIA O TUTOR CON COPIA DE LA CREDENCIAL DE ELECTOR VIGENTE.
-                </div>
-
-                <div class="text-center mt-1" style="line-height: 1.15;">
-                    <div class="just-barra-institucional mb-1"></div>
-                    <div class="fw-bold" style="font-size: 7.5pt; color: #2b2b2b;">${esc(slogan)}</div>
-                    <div style="font-size: 6.8pt; font-weight: 600; color: #444;">${esc(direccion)}</div>
-                    <div style="font-size: 6.8pt; font-weight: 600; color: #444;">Tel. ${esc(telefono)}</div>
-                </div>
-            </div>
-        </div>`;
-
-    abrirModalDocumentoPadre(`Reporte de Incidencia - Folio ${folio}`, html, `Incidencia_${folio}_${al.ncontrol || ''}`, 'incidencia');
+    window.FormatosOficiales.mostrarEnModal({
+        modalId: 'modalDocumentoPadre',
+        tituloId: 'tituloModalDocumentoPadre',
+        cuerpoId: 'cuerpoModalDocumentoPadre',
+        titulo: `Reporte de Incidencia - Folio ${folio}`,
+        html,
+        nombreArchivo: `Reporte_Incidencia_${folio}`,
+        docType: 'incidencia'
+    });
 }
+window.verDocumentoIncidenciaPadre = verDocumentoIncidenciaPadre;
 
-function abrirModalDocumentoPadre(titulo, htmlOficial, nombreArchivo, tipo) {
-    document.getElementById('tituloModalDocumentoPadre').innerHTML = `<i class="bi bi-file-earmark-text me-2"></i>${esc(titulo)}`;
-    docPadreHtmlOficial = htmlOficial;
-    docPadreArchivoNombre = nombreArchivo || 'Documento_Escolar';
-    docPadreTipo = tipo || 'pase';
-
-    const cuerpo = document.getElementById('cuerpoModalDocumentoPadre');
-    cuerpo.innerHTML = '';
-
-    const wrapper = document.createElement('div');
-    wrapper.style.width = '100%';
-    wrapper.style.display = 'flex';
-    wrapper.style.justifyContent = 'center';
-    wrapper.style.overflow = 'hidden';
-
-    const temp = document.createElement('div');
-    temp.innerHTML = htmlOficial;
-    const hoja = temp.firstElementChild;
-    hoja.style.boxShadow = '0 8px 24px rgba(0,0,0,0.15)';
-    hoja.style.borderRadius = '4px';
-
-    wrapper.appendChild(hoja);
-    cuerpo.appendChild(wrapper);
-
-    const modalEl = document.getElementById('modalDocumentoPadre');
-    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-
-    const ajustarEscalaModal = () => {
-        const anchoModal = (cuerpo.clientWidth || 760) - 16;
-        const anchoHoja = hoja.offsetWidth || (docPadreTipo === 'pase' ? 720 : 816);
-        const escala = Math.min(1, Math.max(0.32, anchoModal / anchoHoja));
-        if (escala < 0.99) {
-            hoja.style.transform = `scale(${escala})`;
-            hoja.style.transformOrigin = 'top center';
-            const altoOriginal = hoja.offsetHeight || 950;
-            const reduccion = Math.round(altoOriginal * (1 - escala));
-            hoja.style.marginBottom = `-${reduccion}px`;
-        } else {
-            hoja.style.transform = '';
-            hoja.style.marginBottom = '';
-        }
-    };
-
-    modalEl.addEventListener('shown.bs.modal', ajustarEscalaModal, { once: true });
-    modal.show();
-    setTimeout(ajustarEscalaModal, 120);
-}
-
-async function descargarPdfDocumentoPadre() {
-    if (!docPadreHtmlOficial || typeof html2pdf === 'undefined') return;
-    Swal.fire({ title: 'Generando PDF...', didOpen: () => Swal.showLoading() });
-
-    const tempContainer = document.createElement('div');
-    tempContainer.style.position = 'fixed';
-    tempContainer.style.left = '-9999px';
-    tempContainer.style.top = '0';
-    tempContainer.style.background = '#ffffff';
-    tempContainer.innerHTML = docPadreHtmlOficial;
-    const targetEl = tempContainer.firstElementChild;
-    if (targetEl) targetEl.style.boxShadow = 'none';
-    document.body.appendChild(tempContainer);
-
-    try {
-        const imgs = tempContainer.querySelectorAll('img');
-        await Promise.all(Array.from(imgs).map(img => {
-            if (img.complete) return Promise.resolve();
-            return new Promise(res => { img.onload = res; img.onerror = res; });
-        }));
-
-        const esFormatoCartaExacto = (docPadreTipo === 'justificante' || docPadreTipo === 'incidencia');
-        const opt = esFormatoCartaExacto
-            ? {
-                margin: 0,
-                filename: `${docPadreArchivoNombre}.pdf`,
-                image: { type: 'jpeg', quality: 0.98 },
-                html2canvas: { scale: 2, useCORS: true, scrollY: 0, scrollX: 0 },
-                jsPDF: { unit: 'mm', format: [216, 279], orientation: 'portrait' }
-            }
-            : {
-                margin: [8, 8, 10, 8],
-                filename: `${docPadreArchivoNombre}.pdf`,
-                image: { type: 'jpeg', quality: 0.98 },
-                html2canvas: { scale: 2, useCORS: true, scrollY: 0, scrollX: 0 },
-                jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' }
-            };
-
-        await html2pdf().set(opt).from(targetEl).save();
-        Swal.close();
-    } catch (err) {
-        console.error(err);
-        Swal.fire('Error', 'No se pudo generar el PDF.', 'error');
-    } finally {
-        if (document.body.contains(tempContainer)) {
-            document.body.removeChild(tempContainer);
-        }
+function descargarPdfDocumentoPadre() {
+    if (window.FormatosOficiales) {
+        window.FormatosOficiales.descargarPdf();
     }
 }
+window.descargarPdfDocumentoPadre = descargarPdfDocumentoPadre;
 
 function imprimirDocumentoPadre() {
-    if (!docPadreHtmlOficial) return;
-    const win = window.open('', '_blank');
-    if (!win) {
-        Swal.fire('Ventana bloqueada', 'Permite las ventanas emergentes para imprimir el formato.', 'info');
-        return;
+    if (window.FormatosOficiales) {
+        window.FormatosOficiales.imprimir();
     }
-    const pageRule = docPadreTipo === 'pase'
-        ? '@page { size: letter portrait; margin: 10mm 12mm; }'
-        : '@page { size: letter portrait; margin: 0mm; }';
-
-    win.document.write(`<!DOCTYPE html><html><head><title>${esc(docPadreArchivoNombre)}</title>
-        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-        <style>
-            ${pageRule}
-            body { margin: 0; background: #fff; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-            .bg-guinda { background-color: #7b1b37 !important; color: #fff !important; }
-            .hoja-pase { width: 100%; max-width: 190mm; background: #FFFAB9 !important; border: 1.5px solid #c8b44a !important; padding: 16px 20px 26px 20px; font-size: 11.5px; color: #000; margin: 0 auto; box-sizing: border-box; }
-            .hoja-pase .cabecera { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:8px; }
-            .hoja-pase .logo-izq { width:74px; flex-shrink:0; }
-            .hoja-pase .logo-izq img { width:74px; height:auto; display:block; }
-            .hoja-pase .texto-inst { flex:1; text-align:center; line-height:1.4; font-size:11px; color:#7b1b37; }
-            .hoja-pase .texto-inst .titulo-doc { font-style:italic; font-weight:bold; font-size:15px; margin-top:4px; }
-            .hoja-pase .logo-der { flex-shrink:0; display:flex; flex-direction:column; align-items:center; }
-            .hoja-pase .logo-der img { width:68px; height:auto; display:block; }
-            .hoja-pase .folio-caja { width:72px; margin-top:4px; }
-            .hoja-pase .folio-label { background:#7b1b37 !important; color:#fff !important; font-weight:bold; font-size:10px; letter-spacing:2.5px; text-align:center; padding:2px 0; border:2px solid #7b1b37; }
-            .hoja-pase .folio-numero { background:#fffde4 !important; color:#7b1b37; font-weight:bold; font-size:20px; text-align:center; border:2px solid #7b1b37; border-top:none; padding:1px 0; }
-            .hoja-pase .fila-dest-fecha { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px; }
-            .hoja-pase .destinatario { font-weight:bold; font-size:11.5px; line-height:1.4; }
-            .hoja-pase .bloque-fecha { font-size:11.5px; display:flex; align-items:center; gap:5px; white-space:nowrap; }
-            .hoja-pase .linea-dato { display:inline-block; border-bottom:1px solid #000; min-width:160px; }
-            .hoja-pase .linea-cuerpo { font-size:11.5px; line-height:1.7; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px; margin-bottom:4px; }
-            .hoja-pase .linea-cuerpo .dato { display:inline-block; border-bottom:1px solid #000; min-width:90px; flex:1; }
-            .hoja-pase .linea-cuerpo .dato-sm { min-width:55px; max-width:75px; }
-            .hoja-pase .linea-cuerpo .dato-med { min-width:90px; max-width:130px; }
-            .hoja-pase .linea-cuerpo .dato-lg { min-width:150px; max-width:280px; }
-            .hoja-pase .linea-cuerpo .dato-xl { min-width:300px; max-width:100%; }
-            .hoja-pase .linea-motivo { font-size:11.5px; line-height:1.7; display:flex; align-items:baseline; gap:4px; margin-bottom:6px; }
-            .hoja-pase .linea-motivo .dato-mot { display:inline-block; border-bottom:1px solid #000; flex:1; }
-            .hoja-pase .observacion { font-weight:bold; text-decoration:underline; font-size:10.5px; text-align:justify; margin:10px 0 14px 0; line-height:1.35; }
-            .hoja-pase .fila-firmas { display:flex; justify-content:space-between; align-items:flex-end; margin-top:26px; padding:0 12px; }
-            .hoja-pase .bloque-firma { width:44%; text-align:center; }
-            .hoja-pase .espacio-firma { height:48px; }
-            .hoja-pase .linea-firma { border-top:1.5px solid #000; margin-bottom:5px; }
-            .hoja-pase .etiqueta-firma { font-weight:bold; font-size:11.5px; }
-            .hoja-pase .subetiqueta-firma { font-size:10px; font-weight:600; color:#333; margin-top:2px; }
-            .diseno-justificante-estilo { width:216mm; height:138.5mm; max-height:138.5mm; background:#ffffff; font-family:'Calibri','Segoe UI',Arial,sans-serif; color:#000; box-sizing:border-box; overflow:hidden; padding:5.5mm 14mm 4mm 14mm; display:flex; flex-direction:column; justify-content:space-between; }
-            .formato-incidencia-oficial { width:216mm; min-height:279mm; background:#ffffff; padding:12mm 24mm 10mm 24mm; font-family:'Calibri','Segoe UI',Arial,sans-serif; color:#000; box-sizing:border-box; display:flex; flex-direction:column; justify-content:space-between; }
-            .border-bottom-dark { border-bottom:1.5px solid #000; display:inline-block; min-width:24px; text-align:center; padding:0 4px; line-height:1.2; }
-            .just-barra-institucional { width:100%; height:4px; background:linear-gradient(90deg, #5e1329 0%, #7b1b37 80%, #c59b6d 80%, #c59b6d 84%, #5e1329 84%, #5e1329 100%); margin-bottom:1.5mm; }
-            .fila-falta-item { display:flex; justify-content:space-between; align-items:center; padding:2.2px 4px; border-bottom:1px dotted #e0e0e0; line-height:1.25; font-size:8pt; }
-            .ovalo-falta { width:28px; height:15px; border:1.5px solid #333; border-radius:12px; display:inline-flex; align-items:center; justify-content:center; font-weight:900; font-size:8.5pt; color:transparent; background:#fff; }
-            .ovalo-falta.marcado { color:#000 !important; background-color:#fff9db !important; border-color:#000 !important; border-width:2px !important; }
-        </style>
-        </head><body><div class="d-flex justify-content-center">${docPadreHtmlOficial}</div><script>window.onload=function(){window.print();};<\/script></body></html>`);
-    win.document.close();
 }
+window.imprimirDocumentoPadre = imprimirDocumentoPadre;
 
 function renderizarTabCalendario() {
     const cont = document.getElementById('contenidoCalendarioPadre');
     const eventos = expedienteActual.eventosCalendario || [];
     if (!eventos.length) {
-        cont.innerHTML = '<p class="text-muted text-center py-4 mb-0">No hay eventos próximos en el calendario escolar.</p>';
+        cont.innerHTML = `<div class="text-center py-4 text-muted">
+            <i class="bi bi-calendar-x fs-1 d-block mb-2"></i>
+            No hay eventos próximos en el calendario escolar.
+        </div>`;
         return;
     }
     cont.innerHTML = `
-        <h6 class="fw-bold text-guinda mb-3">Calendario del Plantel</h6>
+        <h6 class="fw-bold text-guinda mb-3"><i class="bi bi-calendar-event me-1"></i>Calendario del Plantel</h6>
         <div class="list-group list-group-flush">
             ${eventos.map(ev => `
                 <div class="list-group-item px-0">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span class="fw-bold">${esc(ev.title || 'Evento')}</span>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-1">
+                        <span class="fw-bold text-dark">${esc(ev.title || 'Evento')}</span>
                         <span class="badge bg-light text-dark border">${esc(ev.start || '')}</span>
                     </div>
                     ${ev.descripcion ? `<div class="small text-muted mt-1">${esc(ev.descripcion)}</div>` : ''}

@@ -1,0 +1,402 @@
+/* ==========================================================================
+   Formatos Oficiales Compartidos — CBTis 134
+   Estilos unificados para Pase de Salida, Justificante e Incidencia
+   Usado en Expediente Digital (Admin) y Portal de Padres
+   ========================================================================== */
+
+.text-guinda { color: #7b1b37; }
+.bg-guinda { background-color: #7b1b37; color: #ffffff; }
+
+/* Contenedor responsivo de vista previa en modales (Desktop + Smartphone) */
+.doc-preview-scale-outer {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    overflow: hidden;
+    padding: 4px 0;
+}
+
+.doc-preview-scale-inner {
+    transform-origin: top center;
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.16);
+    border-radius: 4px;
+    background: #ffffff;
+}
+
+/* ==========================================================================
+   1. PASE DE SALIDA INDIVIDUAL (Hoja amarilla oficial)
+   ========================================================================== */
+.hoja-pase {
+    width: 720px;
+    max-width: none;
+    box-sizing: border-box;
+    flex-shrink: 0;
+    height: auto;
+    min-height: auto;
+    background: #FFFAB9;
+    border: 1.5px solid #c8b44a;
+    padding: 16px 20px 26px 20px;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    font-size: 11.5px;
+    color: #000000;
+    text-align: left;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, .22);
+    overflow: visible;
+}
+
+.hoja-pase .cabecera {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.hoja-pase .logo-izq {
+    width: 74px;
+    flex-shrink: 0;
+}
+
+.hoja-pase .logo-izq img {
+    width: 74px;
+    height: auto;
+    display: block;
+}
+
+.hoja-pase .texto-inst {
+    flex: 1;
+    text-align: center;
+    line-height: 1.4;
+    font-size: 11px;
+    color: #7b1b37;
+}
+
+.hoja-pase .texto-inst .titulo-doc {
+    font-style: italic;
+    font-weight: bold;
+    font-size: 15px;
+    margin-top: 4px;
+}
+
+.hoja-pase .logo-der {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.hoja-pase .logo-der img {
+    width: 68px;
+    height: auto;
+    display: block;
+}
+
+.hoja-pase .folio-caja {
+    width: 72px;
+    margin-top: 4px;
+}
+
+.hoja-pase .folio-label {
+    background: #7b1b37;
+    color: #ffffff;
+    font-weight: bold;
+    font-size: 10px;
+    letter-spacing: 2.5px;
+    text-align: center;
+    padding: 2px 0;
+    border: 2px solid #7b1b37;
+}
+
+.hoja-pase .folio-numero {
+    background: #fffde4;
+    color: #7b1b37;
+    font-weight: bold;
+    font-size: 20px;
+    text-align: center;
+    letter-spacing: 1px;
+    border: 2px solid #7b1b37;
+    border-top: none;
+    padding: 1px 0;
+    min-height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.hoja-pase .fila-dest-fecha {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 6px;
+}
+
+.hoja-pase .destinatario {
+    font-weight: bold;
+    font-size: 11.5px;
+    line-height: 1.4;
+    text-align: left;
+}
+
+.hoja-pase .bloque-fecha {
+    font-size: 11.5px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+
+.hoja-pase .bloque-fecha span {
+    font-weight: bold;
+}
+
+.hoja-pase .linea-dato {
+    display: inline-block;
+    border-bottom: 1px solid #000000;
+    min-width: 140px;
+    vertical-align: bottom;
+    padding-bottom: 1px;
+}
+
+.hoja-pase .cuerpo {
+    margin-bottom: 4px;
+}
+
+.hoja-pase .linea-cuerpo {
+    font-size: 11.5px;
+    line-height: 1.7;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px;
+    margin-bottom: 4px;
+}
+
+.hoja-pase .linea-cuerpo .dato {
+    display: inline-block;
+    border-bottom: 1px solid #000000;
+    min-width: 90px;
+    font-size: 11.5px;
+    color: #000000;
+    vertical-align: bottom;
+    flex: 1;
+    max-width: 420px;
+    padding-bottom: 1px;
+}
+
+.hoja-pase .linea-cuerpo .dato-sm { min-width: 50px; max-width: 75px; }
+.hoja-pase .linea-cuerpo .dato-med { min-width: 85px; max-width: 130px; }
+.hoja-pase .linea-cuerpo .dato-lg { min-width: 140px; max-width: 280px; }
+.hoja-pase .linea-cuerpo .dato-xl { min-width: 280px; max-width: 100%; }
+
+.hoja-pase .linea-motivo {
+    font-size: 11.5px;
+    line-height: 1.7;
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    margin-bottom: 6px;
+}
+
+.hoja-pase .linea-motivo .dato-mot {
+    display: inline-block;
+    border-bottom: 1px solid #000000;
+    flex: 1;
+    color: #000000;
+    vertical-align: bottom;
+    padding-bottom: 1px;
+    word-break: break-word;
+    min-height: 16px;
+}
+
+.hoja-pase .observacion {
+    font-weight: bold;
+    text-decoration: underline;
+    font-size: 10.5px;
+    text-align: justify;
+    margin: 10px 0 14px 0;
+    line-height: 1.35;
+}
+
+.hoja-pase .fila-firmas {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-top: 26px;
+    padding: 0 12px;
+    page-break-inside: avoid;
+}
+
+.hoja-pase .bloque-firma {
+    width: 44%;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.hoja-pase .espacio-firma {
+    height: 44px;
+    width: 100%;
+}
+
+.hoja-pase .linea-firma {
+    width: 100%;
+    height: 1.5px;
+    background-color: #000000;
+    border-top: 1.5px solid #000000;
+    margin-bottom: 5px;
+}
+
+.hoja-pase .etiqueta-firma {
+    font-weight: bold;
+    font-size: 11.5px;
+    color: #000000;
+    line-height: 1.25;
+}
+
+.hoja-pase .subetiqueta-firma {
+    font-size: 10px;
+    font-weight: 600;
+    color: #333333;
+    margin-top: 2px;
+}
+
+/* ==========================================================================
+   2. JUSTIFICANTE OFICIAL DE INASISTENCIAS (Media hoja carta / Doble tanto)
+   ========================================================================== */
+.diseno-justificante-estilo {
+    width: 216mm;
+    height: 138.5mm;
+    max-height: 138.5mm;
+    background: #ffffff;
+    font-family: 'Calibri', 'Segoe UI', Arial, sans-serif;
+    color: #000000;
+    box-sizing: border-box;
+    overflow: hidden;
+    padding: 5.5mm 14mm 4mm 14mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    text-align: left;
+}
+
+.hoja-carta-doble-justificante {
+    width: 216mm;
+    height: 279mm;
+    max-height: 279mm;
+    background-color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-sizing: border-box;
+    overflow: hidden;
+    font-family: 'Calibri', 'Segoe UI', Arial, sans-serif;
+}
+
+.just-linea-corte {
+    width: 216mm;
+    height: 1.4mm;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 6mm;
+    box-sizing: border-box;
+}
+
+.border-bottom-dark {
+    border-bottom: 1.5px solid #000000;
+    display: inline-block;
+    min-width: 24px;
+    text-align: center;
+    padding: 0 4px;
+    line-height: 1.2;
+}
+
+.just-barra-institucional {
+    width: 100%;
+    height: 3.5px;
+    background: linear-gradient(90deg, #5e1329 0%, #7b1b37 80%, #c59b6d 80%, #c59b6d 84%, #5e1329 84%, #5e1329 100%);
+    margin-bottom: 1mm;
+}
+
+/* ==========================================================================
+   3. REPORTE DE INCIDENCIA OFICIAL (17 puntos con óvalos)
+   ========================================================================== */
+.formato-incidencia-oficial {
+    width: 216mm;
+    min-height: 279mm;
+    box-sizing: border-box;
+    background: #ffffff;
+    padding: 12mm 24mm 10mm 24mm;
+    font-family: 'Calibri', 'Segoe UI', Arial, sans-serif;
+    color: #000000;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    text-align: left;
+}
+
+.formato-incidencia-oficial .fila-falta-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 2.2px 4px;
+    border-bottom: 1px dotted #e0e0e0;
+    line-height: 1.25;
+    font-size: 8pt;
+}
+
+.formato-incidencia-oficial .fila-falta-item:last-child {
+    border-bottom: none;
+}
+
+.formato-incidencia-oficial .ovalo-falta {
+    width: 28px;
+    height: 15px;
+    border: 1.5px solid #333333;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    font-size: 8.5pt;
+    color: transparent;
+    user-select: none;
+    flex-shrink: 0;
+    background: #ffffff;
+}
+
+.formato-incidencia-oficial .ovalo-falta.marcado {
+    color: #000000 !important;
+    background-color: #fff9db !important;
+    border-color: #000000 !important;
+    border-width: 2px !important;
+}
+
+@media print {
+    @page {
+        size: letter portrait;
+        margin: 0;
+    }
+    body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+    .hoja-pase {
+        box-shadow: none !important;
+        margin: 10mm auto !important;
+        background: #FFFAB9 !important;
+    }
+    .diseno-justificante-estilo,
+    .hoja-carta-doble-justificante,
+    .formato-incidencia-oficial {
+        box-shadow: none !important;
+        margin: 0 !important;
+    }
+}

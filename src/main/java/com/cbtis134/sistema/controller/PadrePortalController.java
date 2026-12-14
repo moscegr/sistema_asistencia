@@ -222,6 +222,8 @@ public class PadrePortalController {
             alumnoDto.put("turno", al.getTurno());
             alumnoDto.put("estatus", al.getEstatus());
             alumnoDto.put("colorSemaforo", al.getColor_semaforo() != null ? al.getColor_semaforo() : "Verde");
+            alumnoDto.put("padecimientos", al.getPadecimientos_registrados() != null ? al.getPadecimientos_registrados() : List.of());
+            alumnoDto.put("qrTexto", (al.getQrCode() != null && !al.getQrCode().isBlank()) ? al.getQrCode() : nc);
             alumnoDto.put("nombreTutor", al.getNombretutor());
             alumnoDto.put("teltutor", al.getTeltutor());
             alumnoDto.put("fechaUltimaAsistencia", al.getFecha_ultima_asistencia());
@@ -235,11 +237,13 @@ public class PadrePortalController {
             alumnoDto.put("turno", b.getTurno());
             alumnoDto.put("estatus", "Activo");
             alumnoDto.put("colorSemaforo", "Verde");
+            alumnoDto.put("padecimientos", List.of());
+            alumnoDto.put("qrTexto", nc);
         }
 
         List<RegistroDiario> registros = registroDiarioRepository.findByMatricula(nc).stream()
                 .sorted(Comparator.comparing((RegistroDiario r) -> r.getFecha() != null ? r.getFecha() : "").reversed())
-                .limit(60)
+                .limit(120)
                 .collect(Collectors.toList());
 
         List<Map<String, Object>> pases = consultarColeccionPorAlumno("pases_salida", "matricula", "id_alumno", nc,

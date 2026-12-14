@@ -6,129 +6,210 @@
     <title th:text="'Portal Padres - ' + (${configSistema != null and configSistema['nombre_plantel'] != null ? configSistema['nombre_plantel'] : 'Control Escolar'})">Portal Padres</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" th:href="@{/css/formatos_oficiales.css}" href="/css/formatos_oficiales.css">
     <link rel="icon" type="image/png" href="/img/favicon.png">
     <style>
-        :root { --guinda: #7b1b37; --guinda-dark: #5a1228; }
-        html, body { overflow-x: hidden; max-width: 100%; }
-        body { background-color: #f4f6f9; font-family: system-ui, -apple-system, sans-serif; }
+        :root {
+            --guinda: #7b1b37;
+            --guinda-dark: #5a1228;
+        }
+        html, body {
+            overflow-x: hidden;
+            max-width: 100%;
+        }
+        body {
+            background-color: #f4f6f9;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        }
         .min-w-0 { min-width: 0 !important; }
-        .navbar-guinda { background: linear-gradient(135deg, #7b1b37 0%, #5a1228 100%); }
+        .navbar-guinda {
+            background: linear-gradient(135deg, #7b1b37 0%, #5a1228 100%);
+        }
         .text-guinda { color: var(--guinda); }
-        .btn-guinda { background-color: var(--guinda); color: #fff; border: none; }
-        .btn-guinda:hover { background-color: var(--guinda-dark); color: #fff; }
-        .hijo-card { cursor: pointer; transition: transform .18s, box-shadow .18s, border-color .18s; border: 2px solid transparent; border-radius: 14px; }
-        .hijo-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,0.08); }
-        .hijo-card.active { border-color: var(--guinda); background-color: #fff8fa; }
-        .nav-pills .nav-link { color: var(--guinda); font-weight: 600; background-color: #ffffff; border: 1px solid rgba(123, 27, 55, 0.16); display: inline-flex; align-items: center; gap: 0.4rem; }
-        .nav-pills .nav-link.active { background-color: var(--guinda); color: #fff; border-color: var(--guinda); }
-        .card-portal { border: none; border-radius: 16px; box-shadow: 0 4px 16px rgba(0,0,0,0.05); }
+        .btn-guinda {
+            background-color: var(--guinda);
+            color: #fff;
+            border: none;
+        }
+        .btn-guinda:hover {
+            background-color: var(--guinda-dark);
+            color: #fff;
+        }
+
+        /* Tarjetas selector de hijos */
+        .hijo-card {
+            cursor: pointer;
+            transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+            border: 2px solid transparent;
+            border-radius: 14px;
+            background: #fff;
+        }
+        .hijo-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+        }
+        .hijo-card.active {
+            border-color: var(--guinda);
+            background-color: #fff8fa;
+        }
+
+        /* Tarjeta lateral guinda (estilo Expediente Digital) */
+        .card-expediente-guinda {
+            background: linear-gradient(165deg, #7b1b37 0%, #5d1329 100%);
+            color: #ffffff;
+            border: none;
+            border-radius: 18px;
+            box-shadow: 0 8px 24px rgba(93, 19, 41, 0.22);
+        }
+        .card-expediente-guinda hr {
+            border-color: rgba(255, 255, 255, 0.28);
+            opacity: 1;
+        }
+        .foto-perfil-expediente {
+            width: 112px;
+            height: 112px;
+            object-fit: cover;
+            border-radius: 50%;
+            border: 3px solid #ffffff;
+            background: #ffffff;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+        .badge-esp-guinda {
+            background: #ffffff;
+            color: var(--guinda);
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 0.82rem;
+            padding: 0.45rem 0.75rem;
+            display: block;
+            text-align: center;
+        }
+        .caja-medica-guinda {
+            background: rgba(0, 0, 0, 0.18);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 10px;
+            padding: 0.55rem 0.75rem;
+            font-size: 0.82rem;
+        }
+        .caja-qr-expediente {
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 10px;
+            display: inline-block;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+        }
+        .caja-qr-expediente img,
+        .caja-qr-expediente canvas {
+            display: block;
+            margin: 0 auto;
+        }
+
+        /* KPI cards interactivos superiores */
+        .card-kpi-padre {
+            border: none;
+            border-radius: 14px;
+            background: #ffffff;
+            box-shadow: 0 3px 14px rgba(0, 0, 0, 0.05);
+            cursor: pointer;
+            transition: transform .15s ease, box-shadow .15s ease;
+        }
+        .card-kpi-padre:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.09);
+        }
+
+        /* Panel principal y pestañas táctiles responsivas */
+        .card-portal {
+            border: none;
+            border-radius: 16px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+            background: #ffffff;
+        }
+        .padre-tabs {
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+            padding-bottom: 4px;
+        }
+        .padre-tabs::-webkit-scrollbar { display: none; }
+        .padre-tabs .nav-item { flex: 0 0 auto; }
+        .padre-tabs .nav-link {
+            color: var(--guinda);
+            font-weight: 700;
+            font-size: 0.88rem;
+            background-color: #f8f9fa;
+            border: 1px solid rgba(123, 27, 55, 0.14);
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            white-space: nowrap;
+            min-height: 40px;
+            transition: all .15s ease;
+        }
+        .padre-tabs .nav-link.active {
+            background-color: var(--guinda) !important;
+            color: #ffffff !important;
+            border-color: var(--guinda) !important;
+            box-shadow: 0 3px 10px rgba(123, 27, 55, 0.25);
+        }
+
+        /* Tarjetas de asistencia semanal (Lunes a Viernes) */
+        .tarjeta-dia-semana {
+            border-radius: 12px;
+            border: 1px solid #e9ecef;
+            border-left-width: 5px;
+            background: #ffffff;
+            transition: transform 0.15s ease;
+        }
+        .tarjeta-dia-asistio { border-left-color: #198754; background-color: #f8fffb; }
+        .tarjeta-dia-falto { border-left-color: #dc3545; background-color: #fff8f8; }
+        .tarjeta-dia-omision { border-left-color: #ffc107; background-color: #fffdf5; }
+        .tarjeta-dia-justificado { border-left-color: #0dcaf0; background-color: #f5fcff; }
+        .tarjeta-dia-futuro { border-left-color: #adb5bd; background-color: #f8f9fa; opacity: 0.88; }
+
+        /* Tarjetas móviles de calificaciones */
+        .materia-mobile-card {
+            border: 1px solid #e9ecef;
+            border-radius: 12px;
+            background: #ffffff;
+            padding: 0.75rem;
+        }
+        .materia-chip-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.4rem;
+        }
+        .materia-chip {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 0.3rem 0.4rem;
+            text-align: center;
+        }
+        .materia-chip .chip-lbl {
+            font-size: 0.68rem;
+            color: #6c757d;
+            display: block;
+            line-height: 1.1;
+        }
+        .materia-chip .chip-val {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: #212529;
+        }
+
         .btn-mobile-full { width: auto; }
-
-        /* Formatos Oficiales Idénticos a los Módulos Administrativos */
-        .bg-guinda { background-color: var(--guinda); color: white; }
-
-        /* === HOJA AMARILLA VECTORIAL (Pase de Salida) === */
-        .hoja-pase {
-            width: 720px; max-width: 100%; box-sizing: border-box; flex-shrink: 0;
-            background: #FFFAB9; border: 1.5px solid #c8b44a;
-            padding: 16px 20px 26px 20px; font-size: 11.5px; color: #000;
-            text-align: left; box-shadow: 0 3px 12px rgba(0,0,0,.22); overflow: visible;
-        }
-        .hoja-pase .cabecera { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:8px; }
-        .hoja-pase .logo-izq { width:74px; flex-shrink:0; }
-        .hoja-pase .logo-izq img { width:74px; height:auto; display:block; }
-        .hoja-pase .texto-inst { flex:1; text-align:center; line-height:1.4; font-size:11px; color:#7b1b37; }
-        .hoja-pase .texto-inst .titulo-doc { font-style:italic; font-weight:bold; font-size:15px; margin-top:4px; }
-        .hoja-pase .logo-der { flex-shrink:0; display:flex; flex-direction:column; align-items:center; }
-        .hoja-pase .logo-der img { width:68px; height:auto; display:block; }
-        .hoja-pase .folio-caja { width:72px; margin-top:4px; }
-        .hoja-pase .folio-label { background:#7b1b37; color:#fff; font-weight:bold; font-size:10px; letter-spacing:2.5px; text-align:center; padding:2px 0; border:2px solid #7b1b37; }
-        .hoja-pase .folio-numero {
-            background:#fffde4; color:#7b1b37; font-weight:bold; font-size:20px; text-align:center;
-            letter-spacing:1px; border:2px solid #7b1b37; border-top:none; padding:1px 0; min-height:28px;
-            display:flex; align-items:center; justify-content:center;
-        }
-        .hoja-pase .fila-dest-fecha { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px; }
-        .hoja-pase .destinatario { font-weight:bold; font-size:11.5px; line-height:1.4; text-align: left; }
-        .hoja-pase .bloque-fecha { font-size:11.5px; display:flex; align-items:center; gap:5px; white-space:nowrap; }
-        .hoja-pase .bloque-fecha span { font-weight:bold; }
-        .hoja-pase .linea-dato { display:inline-block; border-bottom:1px solid #000; min-width:160px; vertical-align:bottom; padding-bottom: 1px; }
-        .hoja-pase .cuerpo { margin-bottom:4px; }
-        .hoja-pase .linea-cuerpo { font-size:11.5px; line-height:1.7; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px; margin-bottom:4px; }
-        .hoja-pase .linea-cuerpo .dato {
-            display:inline-block; border-bottom:1px solid #000; min-width:100px; font-size:11.5px; color:#000;
-            vertical-align:bottom; flex:1; max-width:420px; padding-bottom: 1px;
-        }
-        .hoja-pase .linea-cuerpo .dato-sm { min-width:55px; max-width:75px; }
-        .hoja-pase .linea-cuerpo .dato-med { min-width:90px; max-width:130px; }
-        .hoja-pase .linea-cuerpo .dato-lg { min-width:150px; max-width:280px; }
-        .hoja-pase .linea-cuerpo .dato-xl { min-width:300px; max-width:100%; }
-        .hoja-pase .linea-motivo { font-size:11.5px; line-height:1.7; display:flex; align-items:baseline; gap:4px; margin-bottom:6px; }
-        .hoja-pase .linea-motivo .dato-mot {
-            display:inline-block; border-bottom:1px solid #000; flex:1; color:#000;
-            vertical-align:bottom; padding-bottom: 1px; word-break: break-word; min-height: 16px;
-        }
-        .hoja-pase .observacion { font-weight: bold; text-decoration: underline; font-size: 10.5px; text-align: justify; margin: 10px 0 14px 0; line-height: 1.35; }
-        .hoja-pase .fila-firmas { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 26px; padding: 0 12px; page-break-inside: avoid; }
-        .hoja-pase .bloque-firma { width: 44%; text-align: center; display: flex; flex-direction: column; align-items: center; }
-        .hoja-pase .espacio-firma { height: 48px; width: 100%; }
-        .hoja-pase .linea-firma { width: 100%; height: 1.5px; background-color: #000; border-top: 1.5px solid #000; margin-bottom: 5px; }
-        .hoja-pase .etiqueta-firma { font-weight: bold; font-size: 11.5px; color: #000; line-height: 1.25; }
-        .hoja-pase .subetiqueta-firma { font-size: 10px; font-weight: 600; color: #333; margin-top: 2px; }
-
-        /* === FORMATO OFICIAL DE JUSTIFICANTE (216mm x 138.5mm por tanto) === */
-        .diseno-justificante-estilo {
-            width: 216mm; height: 138.5mm; max-height: 138.5mm; background: #ffffff;
-            font-family: 'Calibri', 'Segoe UI', Arial, sans-serif; color: #000;
-            box-sizing: border-box; overflow: hidden; padding: 5.5mm 14mm 4mm 14mm;
-            display: flex; flex-direction: column; justify-content: space-between;
-            position: relative; text-align: left;
-        }
-        .border-bottom-dark {
-            border-bottom: 1.5px solid #000; display: inline-block; min-width: 24px;
-            text-align: center; padding: 0 4px; line-height: 1.2;
-        }
-        .just-barra-institucional {
-            width: 100%; height: 4px;
-            background: linear-gradient(90deg, #5e1329 0%, #7b1b37 80%, #c59b6d 80%, #c59b6d 84%, #5e1329 84%, #5e1329 100%);
-            margin-bottom: 1.5mm;
-        }
-
-        /* === FORMATO OFICIAL DE INCIDENCIA (216mm x 279mm Carta) === */
-        .formato-incidencia-oficial {
-            width: 216mm; min-height: 279mm; box-sizing: border-box; background: #ffffff;
-            padding: 12mm 24mm 10mm 24mm; font-family: 'Calibri', 'Segoe UI', Arial, sans-serif;
-            color: #000000; position: relative; display: flex; flex-direction: column;
-            justify-content: space-between; text-align: left; flex-shrink: 0;
-        }
-        .fila-falta-item {
-            display: flex; justify-content: space-between; align-items: center;
-            padding: 2.2px 4px; border-bottom: 1px dotted #e0e0e0; line-height: 1.25; font-size: 8pt;
-        }
-        .fila-falta-item:last-child { border-bottom: none; }
-        .ovalo-falta {
-            width: 28px; height: 15px; border: 1.5px solid #333333; border-radius: 12px;
-            display: inline-flex; align-items: center; justify-content: center;
-            font-weight: 900; font-size: 8.5pt; color: transparent; user-select: none;
-            flex-shrink: 0; background: #ffffff;
-        }
-        .ovalo-falta.marcado {
-            color: #000000 !important; background-color: #fff9db !important;
-            border-color: #000000 !important; border-width: 2px !important;
-        }
-
         @media (max-width: 767.98px) {
             .btn-mobile-full { width: 100%; }
-            .hijo-info-box { width: 100%; }
+            .foto-perfil-expediente { width: 88px; height: 88px; }
+            .card-kpi-padre .kpi-numero { font-size: 1.45rem !important; }
+            .card-kpi-padre .kpi-etiqueta { font-size: 0.7rem !important; line-height: 1.15; }
+        }
+        @media (min-width: 992px) {
             .padre-tabs {
-                display: grid !important;
-                grid-template-columns: 1fr 1fr;
-                gap: 0.45rem !important;
-            }
-            .padre-tabs .nav-item { width: 100%; }
-            .padre-tabs .nav-link {
-                width: 100%; font-size: 0.8rem; padding: 0.5rem 0.5rem !important;
-                justify-content: center; gap: 0.35rem; white-space: normal; text-align: center; line-height: 1.2; height: 100%;
+                flex-wrap: wrap;
+                overflow-x: visible;
             }
         }
     </style>
@@ -163,71 +244,159 @@
 <main class="container-xl py-3 py-md-4 px-2 px-sm-3">
     <!-- Selector de hijos vinculados -->
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-2 px-1">
-        <h6 class="fw-bold text-secondary text-uppercase small mb-0"><i class="bi bi-people-fill me-1 text-guinda"></i>Hijos Vinculados</h6>
+        <h6 class="fw-bold text-secondary text-uppercase small mb-0">
+            <i class="bi bi-people-fill me-1 text-guinda"></i>Hijos Vinculados
+        </h6>
         <small class="text-muted" id="lblPadreTelefono"></small>
     </div>
-    <div id="contenedorHijos" class="row g-2 g-md-3 mb-3 mb-md-4">
+    <div id="contenedorHijos" class="row g-2 g-md-3 mb-3">
         <div class="col-12 text-center py-4 text-muted small">Cargando información de tus hijos...</div>
     </div>
 
-    <!-- Expediente del hijo seleccionado -->
+    <!-- Expediente Digital del hijo seleccionado (Diseño 2 columnas responsivo) -->
     <div id="panelExpedienteHijo" class="d-none">
-        <div class="card card-portal p-3 p-md-4 mb-3 mb-md-4">
-            <div class="d-flex flex-column flex-md-row align-items-center justify-content-between gap-3">
-                <div class="d-flex flex-column flex-md-row align-items-center gap-3 min-w-0 flex-grow-1">
-                    <img id="hijoFoto" src="/img/default_avatar.png" onerror="this.src='/img/default_avatar.png'"
-                         class="rounded-circle border shadow-sm flex-shrink-0" style="width: 82px; height: 82px; object-fit: cover;">
-                    <div class="text-center text-md-start min-w-0 flex-grow-1 hijo-info-box">
-                        <h5 id="hijoNombre" class="fw-bold mb-2 text-guinda text-break">---</h5>
-                        <div class="d-flex flex-wrap justify-content-center justify-content-md-start gap-2 small">
-                            <span class="badge bg-light text-dark border text-wrap" id="hijoControl">No. Control: ---</span>
-                            <span class="badge bg-light text-dark border text-wrap" id="hijoGrupo">Grupo: ---</span>
-                            <span class="badge bg-light text-dark border text-wrap" id="hijoEspecialidad">---</span>
-                            <span class="badge" id="hijoSemaforo">Semáforo</span>
+        <div class="row g-3 g-lg-4 align-items-start">
+            <!-- Columna Izquierda: Tarjeta Guinda estilo Expediente Digital -->
+            <div class="col-12 col-lg-4">
+                <div class="card card-expediente-guinda p-3 p-md-4 text-center">
+                    <div class="mb-2">
+                        <img id="hijoFoto" src="/img/default_avatar.png" onerror="this.src='/img/default_avatar.png'"
+                             alt="Foto del alumno" class="foto-perfil-expediente">
+                    </div>
+
+                    <h5 id="hijoNombre" class="fw-bold text-uppercase mb-1 text-break">---</h5>
+                    <div class="small text-white-50 fw-semibold mb-1" id="hijoControl">---</div>
+                    <div class="small text-white-50 mb-2" id="hijoGrupo">---</div>
+
+                    <div class="badge-esp-guinda text-uppercase mb-2" id="hijoEspecialidad">---</div>
+
+                    <div class="text-start small mt-2">
+                        <div class="mb-1 text-white-50"><i class="bi bi-person-vcard me-1"></i>CURP:</div>
+                        <div class="fw-bold text-uppercase text-break" id="hijoCurp">---</div>
+                    </div>
+
+                    <hr class="my-2">
+
+                    <div class="text-start small">
+                        <div class="mb-1 text-white-50"><i class="bi bi-person-badge me-1"></i>Tutor Registrado:</div>
+                        <div class="fw-bold text-uppercase text-break" id="hijoTutorNombre">---</div>
+                        <div class="mt-1"><i class="bi bi-telephone-fill me-1"></i><span id="hijoTutorTel">---</span></div>
+                    </div>
+
+                    <hr class="my-2">
+
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <span class="small text-white-50 fw-semibold">Semáforo de Salud:</span>
+                        <span class="badge text-uppercase fw-bold px-2 py-1" id="hijoSemaforo">VERDE</span>
+                    </div>
+                    <div id="hijoCajaMedica" class="caja-medica-guinda text-center">
+                        <i class="bi bi-check-circle-fill text-success me-1"></i>Sin condiciones médicas graves
+                    </div>
+
+                    <!-- Botón colapsable solo en móviles para mantener calificaciones/tabs arriba del pliegue -->
+                    <button class="btn btn-sm btn-outline-light rounded-pill mt-3 d-lg-none w-100 fw-semibold"
+                            type="button" data-bs-toggle="collapse" data-bs-target="#collapseQrHijo"
+                            aria-expanded="false" aria-controls="collapseQrHijo">
+                        <i class="bi bi-qr-code me-1"></i>Mostrar Credencial QR
+                    </button>
+
+                    <div class="collapse d-lg-block mt-3" id="collapseQrHijo">
+                        <div class="caja-qr-expediente">
+                            <div id="hijoQrContainer" class="d-flex justify-content-center align-items-center" style="min-width: 132px; min-height: 132px;"></div>
+                            <div class="fw-bold text-dark small mt-1" id="hijoQrCaption" style="letter-spacing: 0.5px;">---</div>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
 
-        <ul class="nav nav-pills padre-tabs gap-2 mb-3 pb-1" role="tablist">
-            <li class="nav-item">
-                <button class="nav-link active rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tabPadreBoleta">
-                    <i class="bi bi-journal-check"></i><span>Boleta y Notas</span>
-                </button>
-            </li>
-            <li class="nav-item">
-                <button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tabPadreAsistencias">
-                    <i class="bi bi-calendar2-check"></i><span>Asistencia</span>
-                </button>
-            </li>
-            <li class="nav-item">
-                <button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tabPadreSeguimiento">
-                    <i class="bi bi-clipboard2-pulse"></i><span>Pases e Incidencias</span>
-                </button>
-            </li>
-            <li class="nav-item">
-                <button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tabPadreCalendario">
-                    <i class="bi bi-calendar-event"></i><span>Calendario</span>
-                </button>
-            </li>
-        </ul>
+            <!-- Columna Derecha: 3 KPIs + Pestañas -->
+            <div class="col-12 col-lg-8">
+                <!-- 3 Tarjetas KPI clicables -->
+                <div class="row g-2 g-md-3 mb-3">
+                    <div class="col-4">
+                        <div class="card card-kpi-padre p-2 p-md-3 border-start border-primary border-4 h-100"
+                             onclick="activarTabPadre('#tabPadrePases')" role="button" tabindex="0">
+                            <div class="fw-bold text-primary kpi-numero fs-2 lh-1" id="kpiPadrePases">0</div>
+                            <div class="text-muted fw-semibold kpi-etiqueta small mt-1">Pases de Salida</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="card card-kpi-padre p-2 p-md-3 border-start border-warning border-4 h-100"
+                             onclick="activarTabPadre('#tabPadreJustificantes')" role="button" tabindex="0">
+                            <div class="fw-bold text-warning kpi-numero fs-2 lh-1" id="kpiPadreJustificantes">0</div>
+                            <div class="text-muted fw-semibold kpi-etiqueta small mt-1">Justificantes</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="card card-kpi-padre p-2 p-md-3 border-start border-danger border-4 h-100"
+                             onclick="activarTabPadre('#tabPadreIncidencias')" role="button" tabindex="0">
+                            <div class="fw-bold text-danger kpi-numero fs-2 lh-1" id="kpiPadreIncidencias">0</div>
+                            <div class="text-muted fw-semibold kpi-etiqueta small mt-1">Incidencias</div>
+                        </div>
+                    </div>
+                </div>
 
-        <div class="tab-content">
-            <div class="tab-pane fade show active" id="tabPadreBoleta">
-                <div class="card card-portal p-3 p-md-4" id="contenidoBoletaPadre"></div>
-            </div>
+                <!-- Contenedor con Pestañas -->
+                <div class="card card-portal p-2 p-sm-3 p-md-4">
+                    <ul class="nav nav-pills padre-tabs gap-2 mb-3" id="tabsPadreExpediente" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tabPadreBoleta" type="button" role="tab">
+                                <i class="bi bi-journal-check"></i><span>Calificaciones</span>
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tabPadreAsistencias" type="button" role="tab">
+                                <i class="bi bi-calendar2-week"></i><span>Asistencia Semanal</span>
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tabPadrePases" type="button" role="tab">
+                                <i class="bi bi-door-open"></i><span>Pases</span>
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tabPadreJustificantes" type="button" role="tab">
+                                <i class="bi bi-file-earmark-medical"></i><span>Justificantes</span>
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tabPadreIncidencias" type="button" role="tab">
+                                <i class="bi bi-exclamation-triangle"></i><span>Incidencias</span>
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tabPadreCalendario" type="button" role="tab">
+                                <i class="bi bi-calendar-event"></i><span>Calendario</span>
+                            </button>
+                        </li>
+                    </ul>
 
-            <div class="tab-pane fade" id="tabPadreAsistencias">
-                <div class="card card-portal p-3 p-md-4" id="contenidoAsistenciasPadre"></div>
-            </div>
+                    <div class="tab-content">
+                        <div class="tab-pane fade show active" id="tabPadreBoleta" role="tabpanel">
+                            <div id="contenidoBoletaPadre"></div>
+                        </div>
 
-            <div class="tab-pane fade" id="tabPadreSeguimiento">
-                <div class="card card-portal p-3 p-md-4" id="contenidoSeguimientoPadre"></div>
-            </div>
+                        <div class="tab-pane fade" id="tabPadreAsistencias" role="tabpanel">
+                            <div id="contenidoAsistenciasPadre"></div>
+                        </div>
 
-            <div class="tab-pane fade" id="tabPadreCalendario">
-                <div class="card card-portal p-3 p-md-4" id="contenidoCalendarioPadre"></div>
+                        <div class="tab-pane fade" id="tabPadrePases" role="tabpanel">
+                            <div id="contenidoPasesPadre"></div>
+                        </div>
+
+                        <div class="tab-pane fade" id="tabPadreJustificantes" role="tabpanel">
+                            <div id="contenidoJustificantesPadre"></div>
+                        </div>
+
+                        <div class="tab-pane fade" id="tabPadreIncidencias" role="tabpanel">
+                            <div id="contenidoIncidenciasPadre"></div>
+                        </div>
+
+                        <div class="tab-pane fade" id="tabPadreCalendario" role="tabpanel">
+                            <div id="contenidoCalendarioPadre"></div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -318,7 +487,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script th:src="@{/js/formatos_oficiales.js}" src="/js/formatos_oficiales.js"></script>
 <script th:src="@{/js/padre_portal.js}" src="/js/padre_portal.js"></script>
 </body>
 </html>
