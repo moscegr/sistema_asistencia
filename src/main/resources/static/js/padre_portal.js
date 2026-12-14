@@ -18,10 +18,14 @@ function colorSemaforoCss(sem) {
 }
 
 function activarTabPadre(targetSelector) {
+    const tabsEl = document.getElementById('tabsPadreExpediente');
     const btn = document.querySelector(`#tabsPadreExpediente button[data-bs-target="${targetSelector}"]`);
     if (btn && typeof bootstrap !== 'undefined') {
         bootstrap.Tab.getOrCreateInstance(btn).show();
         btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        if (window.innerWidth < 992 && tabsEl) {
+            tabsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
     }
 }
 window.activarTabPadre = activarTabPadre;
@@ -78,44 +82,48 @@ async function cargarPerfilPadre(seleccionarNcontrol = null) {
         padrePerfil = await res.json();
 
         document.getElementById('lblPadreNombre').innerText = padrePerfil.nombre || 'Padre / Tutor';
-        document.getElementById('lblPadreTelefono').innerText = `Cuenta: ${padrePerfil.telefono || ''}`;
 
+        const bloqueSin = document.getElementById('bloqueSinHijos');
+        const bloqueSel = document.getElementById('bloqueSelectorHijos');
         const cont = document.getElementById('contenedorHijos');
         const hijos = padrePerfil.hijos || [];
+
         if (hijos.length === 0) {
-            cont.innerHTML = `<div class="col-12"><div class="alert alert-info mb-0">No tienes hijos vinculados todavía. Usa el botón <b>Vincular hijo</b>.</div></div>`;
+            bloqueSel.classList.add('d-none');
+            bloqueSin.classList.remove('d-none');
+            bloqueSin.innerHTML = `<div class="alert alert-info mb-0">No tienes hijos vinculados todavía. Usa el botón <b>Vincular hijo</b>.</div>`;
             document.getElementById('panelExpedienteHijo').classList.add('d-none');
             return;
         }
 
-        const target = seleccionarNcontrol || hijoSeleccionado || hijos[0].ncontrol;
-        cont.innerHTML = hijos.map(h => {
-            const activo = h.ncontrol === target;
-            const alertaHtml = (h.materiasReprobadas || 0) > 0
-                ? `<span class="badge bg-danger">${h.materiasReprobadas} mat. en riesgo</span>`
-                : `<span class="badge bg-success-subtle text-success border">Al corriente</span>`;
-            return `
-                <div class="col-12 col-sm-6 col-lg-4">
-                    <div class="card hijo-card p-2 p-sm-3 shadow-sm ${activo ? 'active' : ''}" data-nc="${esc(h.ncontrol)}">
-                        <div class="d-flex align-items-center gap-2 gap-sm-3 min-w-0">
-                            <img src="${esc(h.fotoUrl)}" onerror="this.src='/img/default_avatar.png'"
-                                 class="rounded-circle border flex-shrink-0" style="width: 48px; height: 48px; object-fit: cover;">
-                            <div class="min-w-0 flex-grow-1">
-                                <div class="fw-bold text-guinda lh-sm text-break small">${esc(h.nombreCompleto)}</div>
-                                <div class="text-muted text-truncate mt-1" style="font-size: 0.78rem;">${esc(h.ncontrol)} · ${esc(h.grado || '')}° ${esc(h.grupo || '')}</div>
-                                <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
-                                    <span class="badge bg-light text-dark border">Prom: ${esc(h.promedio ?? 'N/D')}</span>
-                                    ${alertaHtml}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>`;
-        }).join('');
+        bloqueSin.classList.add('d-none');
+        bloqueSin.innerHTML = '';
 
-        cont.querySelectorAll('.hijo-card').forEach(card => {
-            card.addEventListener('click', () => seleccionarHijo(card.getAttribute('data-nc')));
-        });
+        const target = seleccionarNcontrol || hijoSeleccionado || hijos[0].ncontrol;
+
+        // Evitar redundancia visual: mostrar selector compacto solo cuando existen 2 o más hijos vinculados
+        if (hijos.length > 1) {
+            bloqueSel.classList.remove('d-none');
+            cont.innerHTML = hijos.map(h => {
+                const activo = h.ncontrol === target;
+                const nombreCorto = String(h.nombreCompleto || h.ncontrol).split(' ').slice(0, 2).join(' ');
+                return `
+                    <button type="button" class="hijo-pill ${activo ? 'active' : ''}" data-nc="${esc(h.ncontrol)}">
+                        <img src="${esc(h.fotoUrl)}" onerror="this.src='/img/default_avatar.png'" alt="">
+                        <span class="text-start lh-sm">
+                            <span class="d-block fw-bold text-guinda small">${esc(nombreCorto)}</span>
+                            <span class="d-block text-muted" style="font-size: 0.72rem;">${esc(h.grado || '')}° ${esc(h.grupo || '')}</span>
+                        </span>
+                    </button>`;
+            }).join('');
+
+            cont.querySelectorAll('.hijo-pill').forEach(btn => {
+                btn.addEventListener('click', () => seleccionarHijo(btn.getAttribute('data-nc')));
+            });
+        } else {
+            bloqueSel.classList.add('d-none');
+            cont.innerHTML = '';
+        }
 
         await seleccionarHijo(target);
     } catch (err) {
@@ -125,7 +133,7 @@ async function cargarPerfilPadre(seleccionarNcontrol = null) {
 
 async function seleccionarHijo(ncontrol) {
     hijoSeleccionado = ncontrol;
-    document.querySelectorAll('.hijo-card').forEach(c => {
+    document.querySelectorAll('.hijo-pill').forEach(c => {
         c.classList.toggle('active', c.getAttribute('data-nc') === ncontrol);
     });
 
@@ -184,21 +192,19 @@ function renderizarQrAlumno(textoQr, ncontrol) {
 function renderizarExpedienteHijo() {
     if (!expedienteActual) return;
     const al = expedienteActual.alumno || {};
-    const pases = expedienteActual.pasesSalida || [];
+    const pases = expedienteActual.pases || expedienteActual.pasesSalida || [];
     const justs = expedienteActual.justificantes || [];
     const incs = expedienteActual.incidencias || [];
 
     document.getElementById('panelExpedienteHijo').classList.remove('d-none');
 
-    // Panel guinda izquierdo (estilo Expediente Digital)
+    // Panel guinda izquierdo enfocado en el alumno
     document.getElementById('hijoFoto').src = al.fotoUrl || '/img/default_avatar.png';
     document.getElementById('hijoNombre').innerText = al.nombreCompleto || al.ncontrol || '---';
     document.getElementById('hijoControl').innerText = al.ncontrol || '---';
     document.getElementById('hijoGrupo').innerText = `${al.grado || ''}° "${al.grupo || ''}" · ${al.turno || 'Matutino'}`;
     document.getElementById('hijoEspecialidad').innerText = al.especialidad || 'SIN ESPECIALIDAD';
     document.getElementById('hijoCurp').innerText = al.curp || 'N/D';
-    document.getElementById('hijoTutorNombre').innerText = al.nombreTutor || (padrePerfil && padrePerfil.nombre) || 'No registrado';
-    document.getElementById('hijoTutorTel').innerText = al.teltutor || (padrePerfil && padrePerfil.telefono) || 'No registrado';
 
     const sem = String(al.colorSemaforo || 'Verde').toUpperCase();
     const semEl = document.getElementById('hijoSemaforo');
@@ -263,6 +269,7 @@ function renderizarTabBoleta() {
     };
 
     const materias = b.materias || [];
+    const mostrarEstatus = materias.some(m => m.tipoAcreditacion && String(m.tipoAcreditacion).trim() !== '' && String(m.tipoAcreditacion).trim() !== '—');
 
     const filasDesktop = materias.map(m => `
         <tr class="${m.esModuloPadre ? 'table-secondary fw-semibold' : ''}">
@@ -275,7 +282,7 @@ function renderizarTabBoleta() {
             <td>${badgeCalif(m.parcial3)}</td>
             <td class="small text-muted">${esc(m.asistencia1 || '—')} / ${esc(m.asistencia2 || '—')} / ${esc(m.asistencia3 || '—')}</td>
             <td>${badgeCalif(m.calificacionFinal)}</td>
-            <td><span class="badge ${m.tipoAcreditacion === 'NA' || m.tipoAcreditacion === 'NP' ? 'bg-danger' : 'bg-light text-dark border'}">${esc(m.tipoAcreditacion || '—')}</span></td>
+            ${mostrarEstatus ? `<td><span class="badge ${m.tipoAcreditacion === 'NA' || m.tipoAcreditacion === 'NP' ? 'bg-danger' : 'bg-light text-dark border'}">${esc(m.tipoAcreditacion || '—')}</span></td>` : ''}
         </tr>`).join('');
 
     const cardsMobile = materias.map(m => `
@@ -285,7 +292,7 @@ function renderizarTabBoleta() {
                     <div class="fw-bold text-dark small lh-sm">${esc(m.nombreAsignatura)}</div>
                     ${m.nombreDocente ? `<div class="text-muted mt-1" style="font-size:0.73rem;"><i class="bi bi-person me-1"></i>${esc(m.nombreDocente)}</div>` : ''}
                 </div>
-                <span class="badge flex-shrink-0 ${m.tipoAcreditacion === 'NA' || m.tipoAcreditacion === 'NP' ? 'bg-danger' : 'bg-light text-dark border'}">${esc(m.tipoAcreditacion || '—')}</span>
+                ${mostrarEstatus && m.tipoAcreditacion ? `<span class="badge flex-shrink-0 ${m.tipoAcreditacion === 'NA' || m.tipoAcreditacion === 'NP' ? 'bg-danger' : 'bg-light text-dark border'}">${esc(m.tipoAcreditacion)}</span>` : ''}
             </div>
             <div class="materia-chip-grid">
                 <div class="materia-chip">
@@ -304,7 +311,7 @@ function renderizarTabBoleta() {
                     <span class="chip-lbl">Asistencias (1/2/3)</span>
                     <span class="chip-val small text-muted">${esc(m.asistencia1 || '—')} / ${esc(m.asistencia2 || '—')} / ${esc(m.asistencia3 || '—')}</span>
                 </div>
-                <div class="materia-chip bg-white border-guinda">
+                <div class="materia-chip bg-white">
                     <span class="chip-lbl">Final</span>
                     <span class="chip-val">${badgeCalif(m.calificacionFinal)}</span>
                 </div>
@@ -312,20 +319,18 @@ function renderizarTabBoleta() {
         </div>`).join('');
 
     cont.innerHTML = `
-        <div class="row g-2 align-items-center mb-3">
-            <div class="col-12 col-md-5">
-                <select id="selPeriodoPadre" class="form-select form-select-sm fw-semibold">${opts}</select>
-            </div>
-            <div class="col-12 col-md-7 d-flex flex-wrap justify-content-md-end align-items-center gap-2">
-                <span class="badge bg-light text-dark border py-2 px-3">Promedio: <b>${esc(b.promedioGeneral ?? 'N/D')}</b></span>
-                <span class="badge ${b.materiasReprobadas > 0 ? 'bg-danger' : 'bg-success'} py-2 px-3">
-                    ${b.materiasReprobadas > 0 ? `${b.materiasReprobadas} materia(s) con alerta` : 'Sin materias reprobadas'}
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center gap-2 mb-3">
+            <select id="selPeriodoPadre" class="form-select form-select-sm fw-semibold" style="max-width: 260px;">${opts}</select>
+            <div class="d-flex flex-wrap align-items-center justify-content-md-end gap-2">
+                <span class="badge bg-light text-dark border py-2 px-2 px-sm-3">Prom: <b>${esc(b.promedioGeneral ?? 'N/D')}</b></span>
+                <span class="badge ${b.materiasReprobadas > 0 ? 'bg-danger' : 'bg-success'} py-2 px-2 px-sm-3">
+                    ${b.materiasReprobadas > 0 ? `${b.materiasReprobadas} con alerta` : 'Al corriente'}
                 </span>
-                <a href="${esc(urlPdfInline)}" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill px-3 btn-mobile-full">
-                    <i class="bi bi-printer-fill me-1"></i>Ver / Imprimir
+                <a href="${esc(urlPdfInline)}" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill px-2 px-sm-3" title="Ver o imprimir boleta">
+                    <i class="bi bi-printer-fill"></i><span class="d-md-none ms-1">Imprimir</span>
                 </a>
                 <a href="${esc(urlPdf)}" target="_blank" class="btn btn-sm btn-danger rounded-pill px-3 btn-mobile-full">
-                    <i class="bi bi-file-earmark-pdf-fill me-1"></i>Descargar Boleta PDF
+                    <i class="bi bi-file-earmark-pdf-fill me-1"></i>Boleta PDF
                 </a>
             </div>
         </div>
@@ -341,7 +346,7 @@ function renderizarTabBoleta() {
                         <th>3er P.</th>
                         <th>Asist. (1/2/3)</th>
                         <th>Final</th>
-                        <th>Estatus</th>
+                        ${mostrarEstatus ? '<th>Estatus</th>' : ''}
                     </tr>
                 </thead>
                 <tbody>${filasDesktop}</tbody>
@@ -506,10 +511,7 @@ function renderizarTabAsistencias() {
 
     cont.innerHTML = `
         <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-3">
-            <div>
-                <h6 class="fw-bold text-guinda mb-0"><i class="bi bi-calendar2-week me-1"></i>Asistencia Semanal (Lunes a Viernes)</h6>
-                <small class="text-muted" id="rangoSemanaTextoPadre">${esc(rangoTexto)}</small>
-            </div>
+            <small class="text-muted fw-semibold" id="rangoSemanaTextoPadre">${esc(rangoTexto)}</small>
             <div class="btn-group btn-group-sm" role="group">
                 <button type="button" class="btn btn-outline-secondary" onclick="cambiarSemanaPadre(-1)">
                     <i class="bi bi-chevron-left"></i> Anterior
@@ -556,7 +558,7 @@ function renderizarTabAsistencias() {
 function renderizarTabPases() {
     const cont = document.getElementById('contenidoPasesPadre');
     if (!cont || !expedienteActual) return;
-    const pases = expedienteActual.pasesSalida || [];
+    const pases = expedienteActual.pases || expedienteActual.pasesSalida || [];
 
     if (pases.length === 0) {
         cont.innerHTML = `<div class="text-center py-4 text-muted">
@@ -567,7 +569,6 @@ function renderizarTabPases() {
     }
 
     cont.innerHTML = `
-        <h6 class="fw-bold text-primary mb-3"><i class="bi bi-door-open me-1"></i>Historial de Pases de Salida (${pases.length})</h6>
         <div class="d-flex flex-column gap-2">
             ${pases.map((p, idx) => `
                 <div class="border rounded-3 p-3 bg-light-subtle d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
@@ -600,7 +601,6 @@ function renderizarTabJustificantes() {
     }
 
     cont.innerHTML = `
-        <h6 class="fw-bold text-warning-emphasis mb-3"><i class="bi bi-file-earmark-medical me-1"></i>Historial de Justificantes (${justs.length})</h6>
         <div class="d-flex flex-column gap-2">
             ${justs.map((j, idx) => `
                 <div class="border rounded-3 p-3 bg-light-subtle d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
@@ -632,7 +632,6 @@ function renderizarTabIncidencias() {
     }
 
     cont.innerHTML = `
-        <h6 class="fw-bold text-danger mb-3"><i class="bi bi-exclamation-triangle me-1"></i>Historial de Incidencias (${incs.length})</h6>
         <div class="d-flex flex-column gap-2">
             ${incs.map((i, idx) => {
                 const faltasTxt = Array.isArray(i.faltas_checklist) ? i.faltas_checklist.join(', ') : (i.motivo || 'Sin detalle');
@@ -658,11 +657,12 @@ function renderizarTabIncidencias() {
 // ============================================================================
 
 function verDocumentoPasePadre(idx) {
-    const p = (expedienteActual?.pasesSalida || [])[idx];
+    const lista = expedienteActual?.pases || expedienteActual?.pasesSalida || [];
+    const p = lista[idx];
     if (!p || !window.FormatosOficiales) return;
 
     const al = expedienteActual.alumno || {};
-    const cfg = expedienteActual.configPlantel || {};
+    const cfg = expedienteActual.plantelConfig || expedienteActual.configPlantel || {};
     const folio = p.folio_pase || '0001';
     const html = window.FormatosOficiales.construirHtmlPase(p, al, cfg);
 
@@ -683,7 +683,7 @@ function verDocumentoJustificantePadre(idx) {
     if (!j || !window.FormatosOficiales) return;
 
     const al = expedienteActual.alumno || {};
-    const cfg = expedienteActual.configPlantel || {};
+    const cfg = expedienteActual.plantelConfig || expedienteActual.configPlantel || {};
     const folio = j.folio_justificante || '0001';
     // Para el portal de padres: 1 solo tanto (media hoja carta)
     const html = window.FormatosOficiales.construirHtmlJustificante(j, al, cfg, { dobleCopia: false });
@@ -705,7 +705,7 @@ function verDocumentoIncidenciaPadre(idx) {
     if (!inc || !window.FormatosOficiales) return;
 
     const al = expedienteActual.alumno || {};
-    const cfg = expedienteActual.configPlantel || {};
+    const cfg = expedienteActual.plantelConfig || expedienteActual.configPlantel || {};
     const folio = inc.folio_incidencia || 'INC-0001';
     const html = window.FormatosOficiales.construirHtmlIncidencia(inc, al, cfg);
 
@@ -746,7 +746,6 @@ function renderizarTabCalendario() {
         return;
     }
     cont.innerHTML = `
-        <h6 class="fw-bold text-guinda mb-3"><i class="bi bi-calendar-event me-1"></i>Calendario del Plantel</h6>
         <div class="list-group list-group-flush">
             ${eventos.map(ev => `
                 <div class="list-group-item px-0">

@@ -20,13 +20,12 @@
              style="width: 96px; height: 96px; border-radius: 50%; background: #fff; padding: 6px; object-fit: contain;"
              onerror="this.src='/img/logo_aniversario.jpg'">
         <h5 class="fw-bold mb-1" th:text="${configSistema != null and configSistema['nombre_plantel'] != null ? configSistema['nombre_plantel'] : 'Portal Escolar'}">Portal Escolar</h5>
-        <p class="small text-white-50 mb-3">Portal de Padres de Familia y Tutores</p>
-        <div class="text-start small text-white bg-dark bg-opacity-25 rounded-3 p-3 w-100" style="line-height: 1.45;">
-            <div class="fw-semibold mb-2"><i class="bi bi-shield-check me-1"></i>Importante antes de registrarte</div>
+        <p class="small text-white-50 mb-3">Portal de Padres y Tutores</p>
+        <div class="text-start small text-white bg-dark bg-opacity-25 rounded-3 p-3 w-100" style="line-height: 1.4;">
+            <div class="fw-semibold mb-2"><i class="bi bi-shield-check me-1"></i>Requisitos de registro</div>
             <ul class="mb-0 ps-3 text-white-50">
-                <li class="mb-2">Tu nombre de tutor y los datos del estudiante se toman automáticamente de la base de datos de alumnos del plantel.</li>
-                <li class="mb-2">Deben coincidir exactamente los <b class="text-white">3 datos registrados en Control Escolar</b>: <b class="text-white">Número de Control</b>, <b class="text-white">CURP del alumno</b> y <b class="text-white">Teléfono del tutor (10 dígitos)</b>.</li>
-                <li class="mb-0">Una vez dentro de tu portal, podrás <b class="text-white">agregar más hijos a tu tutela</b> desde <i>"Vincular hijo"</i>.</li>
+                <li class="mb-1">Deben coincidir <b class="text-white">No. de Control</b>, <b class="text-white">CURP</b> y <b class="text-white">Teléfono de tutor (10 dígitos)</b> registrados en el plantel.</li>
+                <li class="mb-0">Tus datos y los del alumno se cargan automáticamente; luego podrás vincular más hijos dentro del portal.</li>
             </ul>
         </div>
     </div>

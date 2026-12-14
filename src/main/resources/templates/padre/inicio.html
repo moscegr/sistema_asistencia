@@ -36,21 +36,43 @@
             color: #fff;
         }
 
-        /* Tarjetas selector de hijos */
-        .hijo-card {
+        /* Selector compacto de hijos (solo cuando hay 2 o más hijos) */
+        .hijos-pills-scroll {
+            display: flex;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            gap: 0.5rem;
+            padding-bottom: 4px;
+            scrollbar-width: none;
+        }
+        .hijos-pills-scroll::-webkit-scrollbar { display: none; }
+        .hijo-pill {
+            flex: 0 0 auto;
             cursor: pointer;
-            transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
-            border: 2px solid transparent;
-            border-radius: 14px;
-            background: #fff;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.55rem;
+            background: #ffffff;
+            border: 1.5px solid #dee2e6;
+            border-radius: 999px;
+            padding: 0.35rem 0.85rem 0.35rem 0.4rem;
+            transition: all .15s ease;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
         }
-        .hijo-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+        .hijo-pill:hover {
+            border-color: rgba(123, 27, 55, 0.5);
         }
-        .hijo-card.active {
+        .hijo-pill.active {
             border-color: var(--guinda);
-            background-color: #fff8fa;
+            background-color: #fff4f7;
+            box-shadow: 0 3px 10px rgba(123, 27, 55, 0.14);
+        }
+        .hijo-pill img {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            object-fit: cover;
         }
 
         /* Tarjeta lateral guinda (estilo Expediente Digital) */
@@ -62,26 +84,27 @@
             box-shadow: 0 8px 24px rgba(93, 19, 41, 0.22);
         }
         .card-expediente-guinda hr {
-            border-color: rgba(255, 255, 255, 0.28);
+            border-color: rgba(255, 255, 255, 0.25);
             opacity: 1;
         }
         .foto-perfil-expediente {
-            width: 112px;
-            height: 112px;
+            width: 108px;
+            height: 108px;
             object-fit: cover;
             border-radius: 50%;
             border: 3px solid #ffffff;
             background: #ffffff;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            flex-shrink: 0;
         }
         .badge-esp-guinda {
             background: #ffffff;
             color: var(--guinda);
             border-radius: 8px;
             font-weight: 700;
-            font-size: 0.82rem;
-            padding: 0.45rem 0.75rem;
-            display: block;
+            font-size: 0.78rem;
+            padding: 0.38rem 0.65rem;
+            display: inline-block;
             text-align: center;
         }
         .caja-medica-guinda {
@@ -118,7 +141,7 @@
             box-shadow: 0 6px 18px rgba(0, 0, 0, 0.09);
         }
 
-        /* Panel principal y pestañas táctiles responsivas */
+        /* Panel principal y pestañas en una sola fila */
         .card-portal {
             border: none;
             border-radius: 16px;
@@ -137,14 +160,14 @@
         .padre-tabs .nav-link {
             color: var(--guinda);
             font-weight: 700;
-            font-size: 0.88rem;
+            font-size: 0.84rem;
             background-color: #f8f9fa;
             border: 1px solid rgba(123, 27, 55, 0.14);
             display: inline-flex;
             align-items: center;
-            gap: 0.4rem;
+            gap: 0.35rem;
             white-space: nowrap;
-            min-height: 40px;
+            min-height: 38px;
             transition: all .15s ease;
         }
         .padre-tabs .nav-link.active {
@@ -160,7 +183,6 @@
             border: 1px solid #e9ecef;
             border-left-width: 5px;
             background: #ffffff;
-            transition: transform 0.15s ease;
         }
         .tarjeta-dia-asistio { border-left-color: #198754; background-color: #f8fffb; }
         .tarjeta-dia-falto { border-left-color: #dc3545; background-color: #fff8f8; }
@@ -200,17 +222,17 @@
         }
 
         .btn-mobile-full { width: auto; }
+        @media (max-width: 991.98px) {
+            .foto-perfil-expediente {
+                width: 68px;
+                height: 68px;
+                border-width: 2.5px;
+            }
+        }
         @media (max-width: 767.98px) {
             .btn-mobile-full { width: 100%; }
-            .foto-perfil-expediente { width: 88px; height: 88px; }
             .card-kpi-padre .kpi-numero { font-size: 1.45rem !important; }
             .card-kpi-padre .kpi-etiqueta { font-size: 0.7rem !important; line-height: 1.15; }
-        }
-        @media (min-width: 992px) {
-            .padre-tabs {
-                flex-wrap: wrap;
-                overflow-x: visible;
-            }
         }
     </style>
 </head>
@@ -228,7 +250,7 @@
             </div>
         </div>
         <div class="d-flex align-items-center gap-1 gap-sm-2 flex-shrink-0">
-            <button class="btn btn-sm btn-light rounded-pill fw-semibold px-2 px-sm-3" data-bs-toggle="modal" data-bs-target="#modalVincularHijo" title="Vincular otro hijo">
+            <button class="btn btn-sm btn-light rounded-pill fw-semibold px-2 px-sm-3" data-bs-toggle="modal" data-bs-target="#modalVincularHijo" title="Vincular hijo">
                 <i class="bi bi-person-plus-fill text-guinda"></i><span class="d-none d-md-inline ms-1">Vincular hijo</span>
             </button>
             <button class="btn btn-sm btn-outline-light rounded-pill px-2" data-bs-toggle="modal" data-bs-target="#modalCambiarPwd" title="Cambiar contraseña">
@@ -242,68 +264,62 @@
 </nav>
 
 <main class="container-xl py-3 py-md-4 px-2 px-sm-3">
-    <!-- Selector de hijos vinculados -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-2 px-1">
-        <h6 class="fw-bold text-secondary text-uppercase small mb-0">
-            <i class="bi bi-people-fill me-1 text-guinda"></i>Hijos Vinculados
-        </h6>
-        <small class="text-muted" id="lblPadreTelefono"></small>
-    </div>
-    <div id="contenedorHijos" class="row g-2 g-md-3 mb-3">
-        <div class="col-12 text-center py-4 text-muted small">Cargando información de tus hijos...</div>
+    <!-- Mensaje si no hay hijos vinculados -->
+    <div id="bloqueSinHijos" class="d-none mb-3"></div>
+
+    <!-- Selector compacto de hijos (solo visible cuando el tutor tiene 2+ hijos vinculados) -->
+    <div id="bloqueSelectorHijos" class="d-none mb-3">
+        <div id="contenedorHijos" class="hijos-pills-scroll"></div>
     </div>
 
     <!-- Expediente Digital del hijo seleccionado (Diseño 2 columnas responsivo) -->
     <div id="panelExpedienteHijo" class="d-none">
         <div class="row g-3 g-lg-4 align-items-start">
-            <!-- Columna Izquierda: Tarjeta Guinda estilo Expediente Digital -->
+            <!-- Columna Izquierda: Ficha Guinda del Estudiante -->
             <div class="col-12 col-lg-4">
-                <div class="card card-expediente-guinda p-3 p-md-4 text-center">
-                    <div class="mb-2">
-                        <img id="hijoFoto" src="/img/default_avatar.png" onerror="this.src='/img/default_avatar.png'"
-                             alt="Foto del alumno" class="foto-perfil-expediente">
+                <div class="card card-expediente-guinda p-3 p-lg-4">
+                    <!-- Cabecera responsiva: fila compacta en móvil, centrada vertical en escritorio -->
+                    <div class="d-flex d-lg-block align-items-center gap-3 text-start text-lg-center">
+                        <div class="mb-lg-2 flex-shrink-0">
+                            <img id="hijoFoto" src="/img/default_avatar.png" onerror="this.src='/img/default_avatar.png'"
+                                 alt="Foto del alumno" class="foto-perfil-expediente">
+                        </div>
+                        <div class="min-w-0 flex-grow-1">
+                            <h6 id="hijoNombre" class="fw-bold text-uppercase mb-1 text-break fs-lg-5">---</h6>
+                            <div class="small text-white-50 fw-semibold" id="hijoControl">---</div>
+                            <div class="small text-white-50 mb-1 mb-lg-2" id="hijoGrupo">---</div>
+                            <span class="badge-esp-guinda text-uppercase w-100 w-lg-100" id="hijoEspecialidad">---</span>
+                        </div>
                     </div>
 
-                    <h5 id="hijoNombre" class="fw-bold text-uppercase mb-1 text-break">---</h5>
-                    <div class="small text-white-50 fw-semibold mb-1" id="hijoControl">---</div>
-                    <div class="small text-white-50 mb-2" id="hijoGrupo">---</div>
-
-                    <div class="badge-esp-guinda text-uppercase mb-2" id="hijoEspecialidad">---</div>
-
-                    <div class="text-start small mt-2">
-                        <div class="mb-1 text-white-50"><i class="bi bi-person-vcard me-1"></i>CURP:</div>
-                        <div class="fw-bold text-uppercase text-break" id="hijoCurp">---</div>
-                    </div>
-
-                    <hr class="my-2">
-
-                    <div class="text-start small">
-                        <div class="mb-1 text-white-50"><i class="bi bi-person-badge me-1"></i>Tutor Registrado:</div>
-                        <div class="fw-bold text-uppercase text-break" id="hijoTutorNombre">---</div>
-                        <div class="mt-1"><i class="bi bi-telephone-fill me-1"></i><span id="hijoTutorTel">---</span></div>
-                    </div>
-
-                    <hr class="my-2">
-
-                    <div class="d-flex align-items-center justify-content-between mb-2">
-                        <span class="small text-white-50 fw-semibold">Semáforo de Salud:</span>
-                        <span class="badge text-uppercase fw-bold px-2 py-1" id="hijoSemaforo">VERDE</span>
-                    </div>
-                    <div id="hijoCajaMedica" class="caja-medica-guinda text-center">
-                        <i class="bi bi-check-circle-fill text-success me-1"></i>Sin condiciones médicas graves
-                    </div>
-
-                    <!-- Botón colapsable solo en móviles para mantener calificaciones/tabs arriba del pliegue -->
+                    <!-- Botón desplegable en smartphone para mantener KPIs y Calificaciones arriba -->
                     <button class="btn btn-sm btn-outline-light rounded-pill mt-3 d-lg-none w-100 fw-semibold"
-                            type="button" data-bs-toggle="collapse" data-bs-target="#collapseQrHijo"
-                            aria-expanded="false" aria-controls="collapseQrHijo">
-                        <i class="bi bi-qr-code me-1"></i>Mostrar Credencial QR
+                            type="button" data-bs-toggle="collapse" data-bs-target="#collapseDetallesHijo"
+                            aria-expanded="false" aria-controls="collapseDetallesHijo">
+                        <i class="bi bi-qr-code-scan me-1"></i>Ver CURP, Salud y QR
                     </button>
 
-                    <div class="collapse d-lg-block mt-3" id="collapseQrHijo">
-                        <div class="caja-qr-expediente">
-                            <div id="hijoQrContainer" class="d-flex justify-content-center align-items-center" style="min-width: 132px; min-height: 132px;"></div>
-                            <div class="fw-bold text-dark small mt-1" id="hijoQrCaption" style="letter-spacing: 0.5px;">---</div>
+                    <div class="collapse d-lg-block mt-3" id="collapseDetallesHijo">
+                        <div class="text-start small">
+                            <div class="mb-1 text-white-50"><i class="bi bi-person-vcard me-1"></i>CURP:</div>
+                            <div class="fw-bold text-uppercase text-break" id="hijoCurp">---</div>
+                        </div>
+
+                        <hr class="my-2">
+
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span class="small text-white-50 fw-semibold">Semáforo de Salud:</span>
+                            <span class="badge text-uppercase fw-bold px-2 py-1" id="hijoSemaforo">VERDE</span>
+                        </div>
+                        <div id="hijoCajaMedica" class="caja-medica-guinda text-center mb-3">
+                            <i class="bi bi-check-circle-fill text-success me-1"></i>Sin condiciones médicas graves
+                        </div>
+
+                        <div class="text-center">
+                            <div class="caja-qr-expediente">
+                                <div id="hijoQrContainer" class="d-flex justify-content-center align-items-center" style="min-width: 132px; min-height: 132px;"></div>
+                                <div class="fw-bold text-dark small mt-1" id="hijoQrCaption" style="letter-spacing: 0.5px;">---</div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -336,36 +352,36 @@
                     </div>
                 </div>
 
-                <!-- Contenedor con Pestañas -->
+                <!-- Contenedor con Pestañas en una sola fila -->
                 <div class="card card-portal p-2 p-sm-3 p-md-4">
-                    <ul class="nav nav-pills padre-tabs gap-2 mb-3" id="tabsPadreExpediente" role="tablist">
+                    <ul class="nav nav-pills padre-tabs gap-1 gap-xl-2 mb-3" id="tabsPadreExpediente" role="tablist">
                         <li class="nav-item" role="presentation">
-                            <button class="nav-link active rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tabPadreBoleta" type="button" role="tab">
+                            <button class="nav-link active rounded-pill px-2 px-xl-3" data-bs-toggle="pill" data-bs-target="#tabPadreBoleta" type="button" role="tab">
                                 <i class="bi bi-journal-check"></i><span>Calificaciones</span>
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
-                            <button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tabPadreAsistencias" type="button" role="tab">
-                                <i class="bi bi-calendar2-week"></i><span>Asistencia Semanal</span>
+                            <button class="nav-link rounded-pill px-2 px-xl-3" data-bs-toggle="pill" data-bs-target="#tabPadreAsistencias" type="button" role="tab">
+                                <i class="bi bi-calendar2-week"></i><span>Asistencia</span>
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
-                            <button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tabPadrePases" type="button" role="tab">
+                            <button class="nav-link rounded-pill px-2 px-xl-3" data-bs-toggle="pill" data-bs-target="#tabPadrePases" type="button" role="tab">
                                 <i class="bi bi-door-open"></i><span>Pases</span>
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
-                            <button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tabPadreJustificantes" type="button" role="tab">
+                            <button class="nav-link rounded-pill px-2 px-xl-3" data-bs-toggle="pill" data-bs-target="#tabPadreJustificantes" type="button" role="tab">
                                 <i class="bi bi-file-earmark-medical"></i><span>Justificantes</span>
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
-                            <button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tabPadreIncidencias" type="button" role="tab">
+                            <button class="nav-link rounded-pill px-2 px-xl-3" data-bs-toggle="pill" data-bs-target="#tabPadreIncidencias" type="button" role="tab">
                                 <i class="bi bi-exclamation-triangle"></i><span>Incidencias</span>
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
-                            <button class="nav-link rounded-pill px-3" data-bs-toggle="pill" data-bs-target="#tabPadreCalendario" type="button" role="tab">
+                            <button class="nav-link rounded-pill px-2 px-xl-3" data-bs-toggle="pill" data-bs-target="#tabPadreCalendario" type="button" role="tab">
                                 <i class="bi bi-calendar-event"></i><span>Calendario</span>
                             </button>
                         </li>
@@ -433,7 +449,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow" style="border-radius: 16px;">
             <div class="modal-header border-0">
-                <h5 class="modal-title fw-bold text-guinda"><i class="bi bi-person-plus me-2"></i>Vincular Otro Hijo</h5>
+                <h5 class="modal-title fw-bold text-guinda"><i class="bi bi-person-plus me-2"></i>Vincular Hijo</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form id="formVincularHijo">

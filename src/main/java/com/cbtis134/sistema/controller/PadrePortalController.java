@@ -409,7 +409,8 @@ public class PadrePortalController {
         try {
             Query q = new Query(new Criteria().orOperator(
                     Criteria.where(campo1).is(ncontrol),
-                    Criteria.where(campo2).is(ncontrol)
+                    Criteria.where(campo2).is(ncontrol),
+                    Criteria.where("ncontrol").is(ncontrol)
             ));
             List<Document> docs = mongoTemplate.find(q, Document.class, coleccion);
             List<Map<String, Object>> salida = new ArrayList<>();
@@ -423,10 +424,22 @@ public class PadrePortalController {
                 }
                 salida.add(item);
             }
+            salida.sort((a, b) -> extraerFechaOrden(b).compareTo(extraerFechaOrden(a)));
             return salida;
         } catch (Exception e) {
             return Collections.emptyList();
         }
+    }
+
+    private String extraerFechaOrden(Map<String, Object> doc) {
+        if (doc == null) return "";
+        for (String key : List.of("fecha", "fecha_expedicion", "fecha_emision", "fecha_registro", "inasistencia_dia")) {
+            Object v = doc.get(key);
+            if (v != null && !String.valueOf(v).isBlank()) {
+                return String.valueOf(v);
+            }
+        }
+        return "";
     }
 
     private byte[] leerFotoAlumnoEnDisco(String ncontrol, String fotoUrl) {
